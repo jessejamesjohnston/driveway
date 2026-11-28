@@ -2,7 +2,6 @@
 package com.merrimentlabs.driveway;
 
 import android.content.Context;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -205,7 +204,7 @@ final class Connection {
     String url = Servers.lastSignInUrl;
     if (url == null) return;
     try {
-      app.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      Links.open(app, url);
     } catch (RuntimeException ignored) {
     }
   }
@@ -440,7 +439,7 @@ final class Connection {
     synchronized (lock) {
       fingerprint = print;
       keyType = key.optString("type");
-      identityChanged = !old.isEmpty() && old.split(" ", 2)[0].equals(line.split(" ", 2)[0]);
+      identityChanged = IdentityState.changed(old, line);
     }
     set(IDENTITY, State.WAITING, null);
     Object yes = waitFor(Ask.IDENTITY);

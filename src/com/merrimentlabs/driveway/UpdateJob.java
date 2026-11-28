@@ -15,7 +15,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 
 /**
  * The opt-in weekly update check (Settings, About, "Check weekly": off until
@@ -108,7 +107,7 @@ public final class UpdateJob extends JobService {
     nm.createNotificationChannel(new NotificationChannel(CHANNEL, getString(R.string.update_channel),
         NotificationManager.IMPORTANCE_LOW));
     PendingIntent open = PendingIntent.getActivity(this, NOTIFICATION,
-        new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.RELEASES_PAGE)),
+        Links.browserIntent(UpdateCheck.RELEASES_PAGE),
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     nm.notify(NOTIFICATION, new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_refresh)

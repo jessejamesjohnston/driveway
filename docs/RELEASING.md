@@ -71,15 +71,29 @@ is used whatever the key's alias; if yours holds several, name one with `DRIVEWA
 3. **Changelog.** Write the release's section in `CHANGELOG.md`.
 4. **Green.** `./build.sh test`, then on an emulator `tools/harness.sh` and `tools/screens.sh`
    ([TESTING.md](TESTING.md)).
-5. **Tag.** Commit, then make a signed tag `vX.Y.Z` and push it. A tag starts no release build.
-6. **Build.** `scripts/release.sh vX.Y.Z`. It clones the tag into a temporary directory, runs
-   `./build.sh` there, and verifies the APK:
+5. **Tag.** Commit, then make a tag `vX.Y.Z` signed with your SSH key (`git -c gpg.format=ssh
+   tag -s vX.Y.Z`) and push it. A tag starts no release build.
+6. **Build.** `scripts/release.sh vX.Y.Z`. It first checks the tag: a tag object made for
+   `vX.Y.Z`, carrying an SSH signature (an OpenPGP or X.509 block anywhere in it is refused before
+   git runs gpg) that `git verify-tag` accepts against the allowed-signers file
+   (`DRIVEWAY_ALLOWED_SIGNERS`, or git's `gpg.ssh.allowedSignersFile`), by the release key
+   (`DRIVEWAY_TAG_KEY`, its `SHA256:` fingerprint; the default is the key that signs the published
+   tags). The signer is found by its key, never by git's `user.email`, and the script prints the
+   key and the principal the file lists for it. With your own fork and key, set
+   `DRIVEWAY_TAG_KEY` to your key's fingerprint (`ssh-keygen -lf key.pub`).
+   `scripts/release.sh --check-tag vX.Y.Z` runs only this check (no SDK or keystore needed), and
+   `tools/test-release-tag-check.sh` proves it on 19 throwaway cases. The release machine and its
+   environment are trusted: the check guards against building a wrong, unsigned or
+   stranger-signed tag, not against a compromised machine (whoever controls its PATH or
+   environment controls the build anyway). It then fetches the tag's
+   commit into a temporary directory, runs `./build.sh` there, and verifies the APK:
    - `apksigner verify`, the certificate SHA-256 equals the expected one, and the certificate is
      neither the test key nor a debug key;
    - `META-INF/version-control-info.textproto` names the tag's commit;
    - no debug-only test harness, and native code for exactly the two ABIs the app ships.
 
-   Only then does it write `dist/driveway-X.Y.Z.apk` and `dist/SHA256SUMS`.
+   Only then, and only if the tag still names the object it checked, does it write
+   `dist/driveway-X.Y.Z.apk` and `dist/SHA256SUMS`.
    `scripts/release.sh --verify <apk>` runs the checks on any APK (without the commit comparison).
 7. **Try the release build.** Install the APK on an emulator with no debug build of Driveway, add
    a server, open it in Files, save a file to it, and open Settings, About, Open-source notices

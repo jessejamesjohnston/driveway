@@ -42,23 +42,25 @@ them:
   `TestAddressMatrix` runs the check on all of them (about 5.2 million runs) and asserts that a
   refusal never repeats the password, an accepted address keeps no password except where the
   service's own sign-in stays in it (the HTTP kind, a proxy), a login moves whole or not at all,
-  and no value that holds a look-alike and a password is accepted in any setting (decided from
-  the value's shapes, not from the check's own rule); it then runs the redactor on every
+  and no value that holds a password and a look-alike in its user name, password or host, or a
+  look-alike `@` anywhere, is accepted in any setting (decided from the value's shapes, not from
+  the check's own rule; a look-alike only in a folder after the host moves nothing); it then runs the redactor on every
   error Go writes about them (its parse error, a request's error as the HTTP client prints it,
   and the address with one slash after its scheme, with `//` and no scheme, and with no scheme,
-  as a service may rebuild and quote it). Values with a look-alike are left out of that step:
-  those with a password are refused everywhere, those without one hold nothing to hide, and Go
+  as a service may rebuild and quote it). Values with a look-alike in the server part, or a
+  look-alike `@`, are left out of that step: those with a password are refused everywhere, those without one hold nothing to hide, and Go
   writes the look-alike percent-encoded, which the redactor doesn't read as an `@`.
-  `TestInternationalFolders` holds 24 legitimate addresses (WebDAV, the HTTP kind, S3
+  `TestInternationalFolders` holds 34 legitimate addresses (WebDAV, the HTTP kind, S3
   endpoints and SFTP hosts) with folders named with the full-width `：` `？` `＃` `／`, `⁉`, `⁈`
-  and dot forms, international host names and folders in other scripts, and no `@`: each must
-  be accepted, kept byte for byte, and read as the same address with those characters swapped
+  and dot forms, international host names and folders in other scripts (Lisu, runic and
+  box-drawing names among them, some under a Nextcloud path with an email address and its raw
+  `@`): each must be accepted, kept byte for byte, and read as the same address with those characters swapped
   for a plain letter. `TestAddressMatrixNetwork` calls
   SetRemote and Check, with the network cut, for a pairwise sample of the accepted ones (every
   pair of a setting and a shape, or of two shapes, at least once; `DRIVEWAY_MATRIX_FULL=1` runs
   every accepted value that keeps the password in an address) and of the refused ones, and
   asserts that no returned error, log line or request holds the password. It gives SetRemote
-  and Check each of the 24 legitimate addresses too: each must be kept as typed and reach its
+  and Check each of the 34 legitimate addresses too: each must be kept as typed and reach its
   host, with no refusal in the error. It also names the
   settings a connection attempt doesn't reach (a service that stops first for want of a key or a
   sign-in): for those, the check's own assertion is what stands. It runs itself inside
@@ -68,12 +70,40 @@ them:
   must get (international host names, folders in other scripts and folders with full-width
   punctuation among those accepted), takes every character the look-alike rule names through
   a folder, a folder with an `@` in the address, and the server part, and
-  `TestPercent40OnServer` lists a folder named for an email address through a `%40` address on
+  `TestLoginInFirstFolder` generates logins typed after `/`, `?` and `#` (every colon and colon
+  look-alike, passwords with and without a `/`, several hosts, with and without `https://`) and
+  requires a refusal in every address setting; folder names in many scripts with a colon and no
+  `@` after it, an `@` and no colon, or both deeper than the first folder, must not be read as a
+  login. `TestServerPartOnlyLookalikes` takes every look-alike of `: / ? #` (generated from Unicode's
+  NFKC table, plus the rule's own list of those NFKC leaves alone) through every address
+  setting: refused in the server part, never in a path, with or without an `@` there. `TestPercent40OnServer` lists a folder named for an email address through a `%40` address on
   the WebDAV test server. `TestRedactGenJSON` writes the redactor's output for every generated error,
   and `LogsTest` requires the app's redactor to give the same.
 - `TestRefusedReplace` checks that settings SetRemote refuses leave nothing of the server's
   earlier settings working, and `TestServerTextIsNoSettingsError` that a server's own answer is
   never taken for a settings error.
+- `TestEmptySecretsNeverEndTheEngine` opens every service rclone has with its required settings
+  filled and every password left empty, and `TestMalformedSettingsNeverEndTheEngine` gives every
+  required setting of every service each of 36 malformed values (among them empty, spaces, a tab,
+  `::`, `:`, `%zz`, line breaks, CRLF, NUL, DEL and other control characters, bytes that aren't
+  UTF-8, a megabyte, an address with no host, a login in an address, `file:` and `javascript:`
+  addresses, and JSON), and fails if a run's output holds the password in those logins. Each
+  run is a process of its own, and the test fails if any ends the engine (rclone exits on
+  revealing an empty password, as NetStorage's secret did; Koofr's client panicked on an endpoint
+  Go can't read, which the address check now refuses). Every service runs on every machine: in a namespace with no network when `bwrap`
+  can make one, otherwise behind an in-process guard. The empty-password sweep always runs behind
+  the guard, on every machine, so the guard itself is tested: rclone's requests go to a proxy that
+  answers none, name lookups fail, connections are bound to loopback, and Google's and Amazon's
+  metadata clients (which bring their own resolver and dialer) are pointed at a closed port or
+  told not to look (`GCE_METADATA_HOST`, `NO_GCE_CHECK`, `AWS_EC2_METADATA_DISABLED`). The guard
+  is the protection, and each guarded child checks it directly before the service runs: a name
+  lookup fails, a request through rclone's HTTP client reaches the blocking proxy, rclone binds
+  to loopback, and the variables are set; a child that can't say so fails the sweep. Each child
+  also watches its own sockets and reports every connection outside loopback or to a name server
+  (one is a failure); that watcher samples, so it sees every TCP attempt but can miss a single
+  quick query to a local name server, and it backs the guard up rather than proving it.
+  `TestOutsideConnectionsAreCounted` proves the watcher sees an outside connection.
+  `TestEmptyRevealedSecretIsRefused` checks the NetStorage refusal.
 - Both suites redact a megabyte of each of a dozen shapes, and of a long value inside each rule,
   within a generous time bound (a pattern that backtracks would take minutes, or overflow the
   app's stack).
@@ -100,7 +130,16 @@ description is printed as it passes, so the output reads as the specification.
 `ErrorsTest` fills in the sentence for every kind of engine error from the real
 `strings.xml` and checks that none carries the engine's own words, and that the
 app's code puts no exception's message on screen. `StringStyleTest` checks the
-wording of every string in `strings.xml`.
+wording of every string in `strings.xml`, and that editing a saved server is called Edit.
+`PermissionsTest` checks the sentence shown before each Android permission dialog (one for each
+runtime permission in the manifest, saying what it is for and what happens without it).
+`LinksTest` checks where a link opens (a browser tab on a laptop-class device, an in-app tab
+elsewhere, the browser when no app offers one) and scans the app's code for a web address opened
+any other way.
+
+`tools/refusal-visible.sh OUT` checks on an emulator that a refused field's sentence is visible
+directly under the field the moment it is refused, on leaving it and on Connect, at phone, tablet
+and laptop sizes, the laptop ones in desktop (freeform) windows, and saves a screenshot of each.
 
 More harness actions, one at a time (`tools/act.sh ACTION ID [key value]...`; `add` never
 prints PASS, so run it with `WAIT=4` rather than waiting out the default 600 s):

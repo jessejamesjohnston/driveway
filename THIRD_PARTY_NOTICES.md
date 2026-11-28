@@ -1,6 +1,6 @@
 # Third-party notices
 
-Driveway 0.3.0 is under the Apache License 2.0 (LICENSE, with its NOTICE). Its file engine
+Driveway 0.3.1 is under the Apache License 2.0 (LICENSE, with its NOTICE). Its file engine
 is built from the Go modules below, compiled into the app unmodified, except
 `github.com/cloudsoda/sddl` (LGPL-3.0), which is replaced by Driveway's own Apache-2.0 code in
 `engine/third_party/sddl`. The app shows every

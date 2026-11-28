@@ -81,7 +81,7 @@ final class SetupChecklist {
       row.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
       icon = new android.widget.FrameLayout(a);
       LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24));
-      ilp.setMarginEnd(Ui.dp(a, 14));
+      ilp.setMarginEnd(Ui.dp(a, 16));
       row.addView(icon, ilp);
       texts = Ui.column(a);
       title = Ui.text(a, "", 15.5f, 500);
@@ -374,7 +374,7 @@ final class SetupChecklist {
         input.setTextColor(Ui.color(a, R.color.ink));
         input.setBackground(Ui.outlined(a));
         input.setMinHeight(Ui.dp(a, 52));
-        input.setPaddingRelative(Ui.dp(a, 14), 0, Ui.dp(a, 14), 0);
+        input.setPaddingRelative(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
         String what = a.getString(R.string.answer_for, name);
         input.setAccessibilityDelegate(new View.AccessibilityDelegate() {
           @Override
@@ -463,8 +463,8 @@ final class SetupChecklist {
     List<View> b = new ArrayList<>();
     String k = r.errorKind == null ? "" : r.errorKind;
     if (k.equals("network") && !MainActivity.hasLocalNetwork(a)) {
-      b.add(Ui.tonal(a, a.getString(R.string.allow_nearby), v -> Permissions.allow(a, ServerActivity.ASK_NEARBY,
-          MainActivity.LOCAL_NETWORK)));
+      b.add(Ui.tonal(a, a.getString(Permissions.allowLabel(a, MainActivity.LOCAL_NETWORK, R.string.allow_nearby)),
+          v -> Permissions.allow(a, ServerActivity.ASK_NEARBY, MainActivity.LOCAL_NETWORK)));
     } else if (s.id.equals(Connection.SIGN_IN) && r.browser && Kinds.signsInAgain(r.kind, r.server.params)
         && !k.equals("cancelled")) {
       b.add(Ui.tonal(a, a.getString(R.string.sign_in_again), v -> actions.signInAgain()));

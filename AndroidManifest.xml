@@ -3,8 +3,8 @@
      in every app's open and save dialogs, through a documents provider. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.merrimentlabs.driveway"
-    android:versionCode="16"
-    android:versionName="0.3.0">
+    android:versionCode="17"
+    android:versionName="0.3.1">
 
   <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="37" />
 
@@ -19,6 +19,19 @@
   <!-- Keeps Driveway running while a save uploads. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+  <!-- Which browser can show a link in an in-app tab (Links): the apps
+       offering Custom Tabs, and the default browser. -->
+  <queries>
+    <intent>
+      <action android:name="android.support.customtabs.action.CustomTabsService" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="https" />
+    </intent>
+  </queries>
 
   <!-- extractNativeLibs: the engine is stored compressed, which keeps the
        download near 50 MB; Android unpacks it once at install. -->
@@ -39,8 +52,8 @@
         android:resizeableActivity="true"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
       <layout
-          android:defaultWidth="720dp"
-          android:defaultHeight="640dp"
+          android:defaultWidth="1040dp"
+          android:defaultHeight="700dp"
           android:minWidth="320dp"
           android:minHeight="320dp" />
       <intent-filter>
@@ -63,6 +76,7 @@
         android:exported="true"
         android:noHistory="true"
         android:excludeFromRecents="true"
+        android:resizeableActivity="true"
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />

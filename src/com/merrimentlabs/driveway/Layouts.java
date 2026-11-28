@@ -13,13 +13,36 @@ import android.view.ViewGroup;
 final class Layouts {
   private Layouts() {}
 
-  /** Children side by side, wrapping onto the next line when they don't fit (buttons). */
+  /**
+   * Children side by side, wrapping onto the next line when they don't fit (buttons). With
+   * setLastAtEnd, the last one sits flush with the end of its line (FlowLines).
+   */
   static final class Flow extends ViewGroup {
     private final int gap;
+    private boolean lastAtEnd;
 
     Flow(Context c) {
       super(c);
       gap = Ui.dp(c, 4);
+    }
+
+    /** The last child flush with the end (true) or right after the others (false, the default). */
+    void setLastAtEnd(boolean atEnd) {
+      if (atEnd == lastAtEnd) return;
+      lastAtEnd = atEnd;
+      requestLayout();
+    }
+
+    private java.util.List<View> shown() {
+      java.util.List<View> out = new java.util.ArrayList<>();
+      for (int i = 0; i < getChildCount(); i++) if (getChildAt(i).getVisibility() != GONE) out.add(getChildAt(i));
+      return out;
+    }
+
+    private int[][] place(java.util.List<View> views, int avail) {
+      int[] w = new int[views.size()];
+      for (int i = 0; i < w.length; i++) w[i] = views.get(i).getMeasuredWidth();
+      return FlowLines.place(w, avail, gap, lastAtEnd);
     }
 
     @Override
@@ -29,20 +52,18 @@ final class Layouts {
       int avail = bounded ? Math.max(0, MeasureSpec.getSize(widthSpec) - pads) : Integer.MAX_VALUE;
       int childSpec = bounded ? MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST)
           : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-      int x = 0, lineHeight = 0, height = 0, widest = 0;
-      for (int i = 0; i < getChildCount(); i++) {
-        View v = getChildAt(i);
-        if (v.getVisibility() == GONE) continue;
-        v.measure(childSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int w = v.getMeasuredWidth();
-        if (x > 0 && x + gap + w > avail) {
+      java.util.List<View> views = shown();
+      for (View v : views) v.measure(childSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+      int[][] p = place(views, avail);
+      int height = 0, lineHeight = 0, line = 0, widest = 0;
+      for (int i = 0; i < views.size(); i++) {
+        if (p[1][i] != line) {
           height += lineHeight;
-          x = 0;
           lineHeight = 0;
+          line = p[1][i];
         }
-        x += (x > 0 ? gap : 0) + w;
-        lineHeight = Math.max(lineHeight, v.getMeasuredHeight());
-        widest = Math.max(widest, x);
+        lineHeight = Math.max(lineHeight, views.get(i).getMeasuredHeight());
+        widest = Math.max(widest, p[0][i] + views.get(i).getMeasuredWidth());
       }
       height += lineHeight;
       setMeasuredDimension(resolveSize(widest + pads, widthSpec),
@@ -53,20 +74,19 @@ final class Layouts {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
       boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
       int avail = r - l - getPaddingLeft() - getPaddingRight();
-      int x = 0, y = getPaddingTop(), lineHeight = 0;
-      for (int i = 0; i < getChildCount(); i++) {
-        View v = getChildAt(i);
-        if (v.getVisibility() == GONE) continue;
-        int w = v.getMeasuredWidth();
-        if (x > 0 && x + gap + w > avail) {
+      java.util.List<View> views = shown();
+      int[][] p = place(views, avail);
+      int y = getPaddingTop(), lineHeight = 0, line = 0;
+      for (int i = 0; i < views.size(); i++) {
+        View v = views.get(i);
+        if (p[1][i] != line) {
           y += lineHeight;
-          x = 0;
           lineHeight = 0;
+          line = p[1][i];
         }
-        if (x > 0) x += gap;
-        int left = rtl ? r - l - getPaddingRight() - x - w : getPaddingLeft() + x;
+        int w = v.getMeasuredWidth();
+        int left = rtl ? r - l - getPaddingRight() - p[0][i] - w : getPaddingLeft() + p[0][i];
         v.layout(left, y, left + w, y + v.getMeasuredHeight());
-        x += w;
         lineHeight = Math.max(lineHeight, v.getMeasuredHeight());
       }
     }
@@ -226,25 +246,26 @@ final class Layouts {
       int avail = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
           ? minColumn : Math.max(0, MeasureSpec.getSize(widthSpec) - pads);
       // Large text needs wider columns to stay readable.
-      float scale = Math.max(1f, getResources().getConfiguration().fontScale);
-      int min = Math.round(minColumn * Math.min(scale, 1.5f));
-      columns = Math.max(1, Math.min(maxColumns, (avail + gap) / (min + gap)));
+      columns = GridRows.columns(avail, minColumn, gap, getResources().getConfiguration().fontScale, maxColumns);
       int each = (avail - gap * (columns - 1)) / columns;
       int spec = MeasureSpec.makeMeasureSpec(each, MeasureSpec.EXACTLY);
       int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-      int height = 0, rowHeight = 0, col = 0;
+      java.util.List<View> shown = new java.util.ArrayList<>();
       for (int i = 0; i < getChildCount(); i++) {
         View v = getChildAt(i);
         if (v.getVisibility() == GONE) continue;
         v.measure(spec, any);
-        rowHeight = Math.max(rowHeight, v.getMeasuredHeight());
-        if (++col == columns) {
-          height += rowHeight + gap;
-          rowHeight = 0;
-          col = 0;
-        }
+        shown.add(v);
       }
-      if (col > 0) height += rowHeight + gap;
+      // Cards side by side are the same height: each as tall as the tallest in its row.
+      int[] natural = new int[shown.size()];
+      for (int i = 0; i < natural.length; i++) natural[i] = shown.get(i).getMeasuredHeight();
+      int[] rows = GridRows.heights(natural, columns);
+      int height = 0;
+      for (int i = 0; i < rows.length; i++) {
+        if (rows[i] != natural[i]) shown.get(i).measure(spec, MeasureSpec.makeMeasureSpec(rows[i], MeasureSpec.EXACTLY));
+        if (i % columns == 0) height += rows[i] + gap;
+      }
       if (height > 0) height -= gap;
       setMeasuredDimension(resolveSize(avail + pads, widthSpec),
           resolveSize(height + getPaddingTop() + getPaddingBottom(), heightSpec));

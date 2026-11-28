@@ -87,19 +87,22 @@ func (f *Fs) dialAndMount() (*nfsc.Mount, *nfsc.Target, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("can't reach the NFS server %s: %w", f.opt.Host, err)
 	}
-	// The NFS client panics on some replies it can't read (boundedWithin
-	// recovers): close the connection first, or it and its reader stay.
+	// The NFS client panics on some replies it can't read. Whatever ends the
+	// mount (an error, or a panic going on to boundedWithin, which decides
+	// whether to recover it), the connection it was made on is closed, or it
+	// and its reader would stay. No recover here: the panic passes through
+	// untouched.
+	mounted := false
 	defer func() {
-		if r := recover(); r != nil {
+		if !mounted {
 			mount.Close()
-			panic(r)
 		}
 	}()
 	target, err := mount.Mount(f.opt.Export, f.auth)
 	if err != nil {
-		mount.Close()
 		return nil, nil, mountError(f.opt.Export, err)
 	}
+	mounted = true
 	return mount, target, nil
 }
 

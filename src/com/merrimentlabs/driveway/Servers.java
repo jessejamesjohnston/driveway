@@ -2,7 +2,6 @@
 package com.merrimentlabs.driveway;
 
 import android.content.Context;
-import android.content.Intent;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.security.keystore.KeyGenParameterSpec;
@@ -148,9 +147,8 @@ final class Servers {
           Engine.configCancel();
           return;
         }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-          Servers.this.context.startActivity(i);
+          Links.open(Servers.this.context, url);
         } catch (RuntimeException e) {
           // Nothing will come back to the sign-in's server: end the wait now
           // rather than after ten minutes.

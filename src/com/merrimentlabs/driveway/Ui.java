@@ -149,7 +149,7 @@ final class Ui {
       v.setPadding(i.left, i.top, i.right, i.bottom);
       return WindowInsets.CONSUMED;
     });
-    lightBars(a);
+    paintWindow(a);
     root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
       int inner = r - l - v.getPaddingLeft() - v.getPaddingRight();
       int w = Math.min(inner, dp(a, maxDp));
@@ -166,12 +166,33 @@ final class Ui {
     return new Page(col, bar, scroll);
   }
 
-  /** Dark status and navigation bar icons on the light theme, light ones on the dark. */
-  private static void lightBars(Activity a) {
+  /**
+   * The window follows the theme, its caption bar on a laptop-class device included: the page color
+   * under the caption and the system bars (the window background), dark caption and bar icons on
+   * the light page and light ones on the dark (the caption's own background transparent, so the
+   * page shows through), and the app's name and page color for the window's task. Runs whenever a
+   * screen is built, so a change of theme, which rebuilds it, paints again.
+   */
+  private static void paintWindow(Activity a) {
+    int page = color(a, R.color.page);
+    a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(page));
     WindowInsetsController c = a.getWindow().getInsetsController();
-    if (c == null) return;
-    int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-    c.setSystemBarsAppearance(night(a) ? 0 : light, light);
+    if (c != null) {
+      int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+      if (android.os.Build.VERSION.SDK_INT >= 35) {
+        mask |= WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS | WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND;
+      }
+      int light = luminance(page) > 0.5 ? mask : 0;
+      if (android.os.Build.VERSION.SDK_INT >= 35) light |= WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND;
+      c.setSystemBarsAppearance(light, mask);
+    }
+    a.setTaskDescription(new android.app.ActivityManager.TaskDescription.Builder()
+        .setLabel(a.getString(R.string.app_name)).setPrimaryColor(page).setBackgroundColor(page).build());
+  }
+
+  /** A color's relative luminance, 0 (black) to 1 (white). */
+  static double luminance(int color) {
+    return android.graphics.Color.luminance(color);
   }
 
   static boolean night(Context c) {
@@ -554,7 +575,7 @@ final class Ui {
     box.addView(top);
     if (actions.length > 0) {
       Layouts.Flow f = actions(c, actions);
-      f.setPaddingRelative(dp(c, 22), dp(c, 2), 0, 0);
+      f.setPaddingRelative(dp(c, 24), dp(c, 2), 0, 0);
       box.addView(f);
     } else {
       box.setPaddingRelative(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
@@ -590,7 +611,7 @@ final class Ui {
     GradientDrawable focused = new GradientDrawable();
     focused.setCornerRadius(dp(c, 12));
     focused.setColor(color(c, R.color.card));
-    focused.setStroke(dp(c, 2), color(c, problem ? R.color.trust_ink : R.color.accent));
+    focused.setStroke(dp(c, 3), color(c, problem ? R.color.trust_ink : R.color.accent));
     StateListDrawable s = new StateListDrawable();
     s.addState(new int[] {-android.R.attr.state_enabled}, off);
     s.addState(new int[] {android.R.attr.state_focused}, focused);

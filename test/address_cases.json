@@ -408,6 +408,312 @@
    "message": "address_hostonly"
   },
   {
+   "why": "Nextcloud with an email address for a user name (a raw @ in the path) and a Lisu folder name ending in the letter tone mya jeu (U+A4FD), which looks like a colon: a path is never refused for it",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://cloud.example/remote.php/dav/files/alice@example.com/ꓡꓲ ꓟꓲꓽ/"
+   },
+   "settings_out": {
+    "url": "https://cloud.example/remote.php/dav/files/alice@example.com/ꓡꓲ ꓟꓲꓽ/"
+   },
+   "note": null
+  },
+  {
+   "why": "Koofr's client reads its endpoint with Go's url.Parse and ignores the error: an endpoint Go can't read (two colons) would end the app",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "::"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "a bare colon, which Koofr's client can't read",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": ":"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "an address and port without https://, which never connected (Go reads 192.0.2.5 as a scheme)",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "192.0.2.5:8080"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "a server and folder without https://, which never connected (unsupported protocol scheme)",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "nas.example/Photos"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "a line break, which Koofr's client can't read",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "\n"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "a control character inside, which Go's url.Parse refuses",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "https://app.koofr.net/\u0001"
+   },
+   "field": "endpoint",
+   "reason": "unreadable",
+   "message": "address_unreadable"
+  },
+  {
+   "why": "JSON pasted into the endpoint",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "{\"a\":1}"
+   },
+   "field": "endpoint",
+   "reason": "scheme",
+   "message": "address_url_scheme"
+  },
+  {
+   "why": "Koofr's own address, whole, with https://",
+   "backend": "koofr",
+   "settings": {
+    "provider": "other",
+    "endpoint": "https://app.koofr.net"
+   },
+   "settings_out": {
+    "provider": "other",
+    "endpoint": "https://app.koofr.net"
+   },
+   "note": null
+  },
+  {
+   "why": "a user name with a / before it: Go reads the host CORP and a folder holding the login, and the request path would carry the password",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://CORP/alice:pwMADEUP41@nas.example/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "the same with a / in the password: the login runs on past the first folder",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://CORP/alice:pw/MADEUP42@nas.example/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a login after a ?: Go reads a query, which the request sends to CORP",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://CORP?alice:pwMADEUP43@nas.example/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a login after a #: never sent, but kept in the saved address",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://CORP#alice:pwMADEUP44@nas.example/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "the HTTP kind keeps a sign-in in its address, so a / in it must be written %2F",
+   "backend": "http",
+   "settings": {
+    "url": "https://CORP/alice:pwMADEUP45@files.example.com/"
+   },
+   "field": "url",
+   "reason": "escape",
+   "message": "address_url_escape"
+  },
+  {
+   "why": "an S3 endpoint has no use for a login, wherever it is typed",
+   "backend": "s3",
+   "settings": {
+    "endpoint": "https://CORP/alice:pwMADEUP46@minio.example/"
+   },
+   "field": "endpoint",
+   "reason": "credentials",
+   "message": "address_credentials"
+  },
+  {
+   "why": "a first folder named with a colon and an @ (notes:2024@home) reads as a login: refused, the one folder name this rule costs",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/notes:2024@home/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a first folder with a colon and no @ after it",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/notes:2024/"
+   },
+   "settings_out": {
+    "url": "https://nas.example/notes:2024/"
+   },
+   "note": null
+  },
+  {
+   "why": "a colon and an @ deeper in the path than the first folder",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/dav/notes:2024@home/"
+   },
+   "settings_out": {
+    "url": "https://nas.example/dav/notes:2024@home/"
+   },
+   "note": null
+  },
+  {
+   "why": "an email address as the first folder (an @ and no colon)",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/alice@example.com/"
+   },
+   "settings_out": {
+    "url": "https://nas.example/alice@example.com/"
+   },
+   "note": null
+  },
+  {
+   "why": "a query holding a colon and an @ (a timestamp and an owner): read as a login typed after a ?",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/dav?ts=2024-01-01T12:30:00&owner=alice@example.com"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a time as the first folder, then a folder with an @",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/12:30/team@home/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a drive letter as the first folder, then an @",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/C:/Users/alice@corp/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "an email address with a prefix as the first folder",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/mailto:alice@example.com/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "a full-width colon and an @ in the same first folder",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/写真：2024@home/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "the way through for a folder named notes:2024@home: its @ written %40",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/notes:2024%40home/"
+   },
+   "settings_out": {
+    "url": "https://nas.example/notes:2024%40home/"
+   },
+   "note": null
+  },
+  {
+   "why": "the way through for the query: its @ written %40",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/dav?ts=2024-01-01T12:30:00&owner=alice%40example.com"
+   },
+   "settings_out": {
+    "url": "https://nas.example/dav?ts=2024-01-01T12:30:00&owner=alice%40example.com"
+   },
+   "note": null
+  },
+  {
+   "why": "a ratio as the first folder, then a folder two levels down with an @",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/16:9/x/bob@example.org/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "an IPv6-looking first folder, then a folder with an @",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/fe80::1/x@y/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
+   "why": "an email address with a prefix other than mailto as the first folder",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://nas.example/shared:alice@example.com/"
+   },
+   "field": "url",
+   "reason": "login",
+   "message": "address_url_login"
+  },
+  {
    "why": "a folder named for an email address, its @ written %40",
    "backend": "webdav",
    "settings": {
@@ -952,6 +1258,16 @@
    "message": "address_lookalike"
   },
   {
+   "why": "the Lisu letter tone mya jeu (U+A4FD), which looks like a colon and NFKC leaves as it is, between a user name and a password in the server part",
+   "backend": "webdav",
+   "settings": {
+    "url": "https://aliceꓽ2024/pwMADEUP31@nas.example/"
+   },
+   "field": "url",
+   "reason": "lookalike",
+   "message": "address_lookalike"
+  },
+  {
    "why": "a full-width solidus (U+FF0F) in a password, in the HTTP kind, whose sign-in stays in the address",
    "backend": "http",
    "settings": {
@@ -994,14 +1310,19 @@
    "note": null
   },
   {
-   "why": "the same folder with a user name and password in the address: with an @ present, a look-alike in the path is refused",
+   "why": "the same folder with a user name and password in the address: after the server part a look-alike moves nothing, so the login moves to its fields and the folder stays as typed",
    "backend": "webdav",
    "settings": {
-    "url": "https://alice:pwMADEUP14@nas.example/dav/会议：2024/"
+    "url": "https://alice:pw2024x@nas.example/dav/会议：2024/"
    },
-   "field": "url",
-   "reason": "lookalike",
-   "message": "address_lookalike"
+   "settings_out": {
+    "url": "https://nas.example/dav/会议：2024/",
+    "user": "alice",
+    "pass": "pw2024x"
+   },
+   "login": "moved",
+   "login_field": "url",
+   "note": "address_url_moved"
   }
  ]
 }

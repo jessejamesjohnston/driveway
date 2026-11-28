@@ -82,7 +82,7 @@ act add s-drop label Dropbox backend dropbox \
 act add s-gone label "Client files" backend sharefile params '{}'
 act add s-vault label Vault backend crypt params '{"remote":"s-home:vault"}'
 # A server of a service that is no longer listed (pCloud):
-# its card and Change still work.
+# its card and Edit still work.
 act add s-pcloud label pCloud backend pcloud \
   params '{"token":"{\"access_token\":\"made-up\",\"token_type\":\"bearer\",\"expiry\":\"2026-01-01T00:00:00Z\"}"}'
 # Google Drive signed in through the browser before Driveway stopped
@@ -110,7 +110,7 @@ for _ in 1 2 3 4 5 6; do python3 tools/ui.py has "can't sign in to it again" && 
   swipe 75 38 300; sleep 0.5; done
 python3 tools/ui.py has "can't sign in to it again" || { echo "home-end: pCloud's sign-in problem doesn't say it can't sign in again"; fail=1; }
 python3 tools/ui.py has "Remove pCloud" || { echo "home-end: pCloud's sign-in problem offers no Remove"; fail=1; }
-python3 tools/ui.py has "Change pCloud" && { echo "home-end: pCloud offers a Change that can't bring it back"; fail=1; }
+python3 tools/ui.py has "Edit pCloud" && { echo "home-end: pCloud offers an Edit that can't bring it back"; fail=1; }
 python3 tools/ui.py has "Sign in again to pCloud" && { echo "home-end: pCloud offers Sign in again"; fail=1; }
 act newlabel x backend none
 act open x screen add

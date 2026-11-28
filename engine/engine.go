@@ -148,6 +148,9 @@ func settingsFor(backend, params string) ([][2]string, error) {
 		}
 	}
 	applyDefaults(ri, m)
+	if key, ok := revealedOnOpen[backend]; ok && fmtValue(m[key]) == "" {
+		return nil, tag("badsettings", fmt.Errorf("bad settings: %s is empty", key))
+	}
 	// A server signed in with Merriment Labs' Box registration: the app
 	// never holds the registration's secret (ConfigValues leaves it out),
 	// and rclone needs it for every token refresh.
@@ -179,6 +182,13 @@ func settingsFor(backend, params string) ([][2]string, error) {
 	}
 	return values, nil
 }
+
+// revealedOnOpen names, per service, the password rclone reveals every time
+// it opens the server: an empty one ends the process (rclone's MustReveal
+// exits on a value it can't reveal), so settingsFor refuses it first. The
+// form asks for it anyway; TestEmptySecretsNeverEndTheEngine finds any other
+// service that would need a line here.
+var revealedOnOpen = map[string]string{"netstorage": "secret"}
 
 // defaults are settings Driveway needs that rclone leaves off, unless the
 // person set them: on FTP, list hidden files (Driveway's temporary upload

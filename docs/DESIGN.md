@@ -137,12 +137,12 @@ soft tiles, a gear for Settings, "this device", no toasts.
 
 - **Home**: one compact row per server: its tile, its name, and a second
   line only when it adds something (the kind and address, the starting
-  folder). Tapping the row opens the server in Files; Change and Remove are
+  folder). Tapping the row opens the server in Files; Edit and Remove are
   in its ⋮ menu (also long press, right-click, the Menu key or Shift+F10).
   Being in Files is the normal state and isn't said; a status line shows
   only what needs a hand: a save that
   didn't reach the server (Try again, Discard, which asks first), "Driveway is no
-  longer signed in" (Sign in again; Change for a server that can't sign in
+  longer signed in" (Sign in again; Edit for a server that can't sign in
   again, below; Remove for one with no other way in) or "answered as a different server than
   before" (Check identity). The last two come from `Problems`, a
   server id and a word remembered when Files or a save meets that error, and
@@ -176,7 +176,7 @@ soft tiles, a gear for Settings, "this device", no toasts.
   any other service that signed in through the browser before Driveway
   stopped offering that keeps working with its token, but nothing offers to
   sign it in again (that would borrow rclone's registration). When its
-  sign-in ends, its card, Files and its notifications say to choose Change,
+  sign-in ends, its card, Files and its notifications say to choose Edit,
   and its form opens at the other way in, with the same "Connect with"
   note a new server shows. One with no other way in says it can't sign in
   again and offers Remove. Where
@@ -274,7 +274,7 @@ soft tiles, a gear for Settings, "this device", no toasts.
 
 ## Where the Add a server code lives
 
-`ServerActivity` runs the Add a server path and the Change server form. Parts with a clean
+`ServerActivity` runs the Add a server path and the Edit server form. Parts with a clean
 boundary live in their own classes: `SetupChecklist` (the live checklist and its questions),
 `NewLabelRows` (the New chips on service rows) and `FormViews` (the form's field, label, card and
 section builders). `Layouts` and `Ui` hold the layouts and widgets every screen shares.

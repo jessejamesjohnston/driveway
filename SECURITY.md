@@ -32,20 +32,24 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
   Password where the service has them, `%2F` for a `/` where its sign-in stays in the address
   (the HTTP kind, a proxy), and otherwise that a user name and password can't go there. An
   address setting may not hold a look-alike of `@` anywhere, a look-alike of `: / ? #` or the
-  dot in its server part (up to the first `/`, `?` or `#` after the scheme's `//`), or a
-  look-alike of `: / ? #` in its path when the address also holds an `@`. A look-alike is a
+  dot in its server part (up to the first `/`, `?` or `#` after the scheme's `//`). A
+  look-alike is a
   character whose NFKC form differs from it and holds one of those, such as a full-width `＠` or
   `：`, or one of a short list NFKC leaves alone (the modifier-letter colon, the ratio sign, the
   division and fraction slashes, the ideographic full stop). Go reads only the ASCII
   characters, so `https://alice:2024/word＠host` would read as a server, a port and a folder,
   and the services' errors would repeat the password with the look-alike percent-encoded; one
   service also rewrites an address with a look-alike colon in its server part into a form that
-  keeps the password. A password needs an `@` after it, so without one a look-alike in the
-  path ends nothing: folders named with the full-width `：` `？` `＃` `／` that Chinese and
-  Japanese file names use, or with `⁉`, are accepted as typed, and so are dot forms in a
-  folder. With an `@` anywhere in the address (a user name and password typed in it, say),
-  folders with those full-width characters or `⁉` are refused too; dot forms in a folder are
-  still accepted. A refusal doesn't repeat the address, and says to set the
+  keeps the password. After the server part a look-alike of `: / ? #` or the dot moves nothing,
+  even for a reader that turns it into the ASCII character (the server part has ended, and an
+  ASCII `@` still ends any login before it), so folders named with the full-width `：` `？` `＃`
+  `／` that Chinese and Japanese file names use, with `⁉`, or with a script's own colon are
+  accepted as typed, with or without an `@` elsewhere in the address (a Nextcloud path with an
+  email address). A look-alike of `@` is refused anywhere. A login typed after a separator, where
+  the server part ends before it (`https://CORP/alice:word@nas/`, which Go reads as the host
+  `CORP` and a folder, and would send the folder to `CORP` in its request), is refused: the first
+  segment after the server part may not hold a colon followed by an `@` (after an ASCII colon,
+  anywhere later; after a look-alike colon, within that segment). A refusal doesn't repeat the address, and says to set the
   address to the folder that holds that folder and open it in Files when the character is
   part of a folder's name, or to retype it when it was meant as the ordinary character. The
   redaction below doesn't read a percent-encoded look-alike as an `@`, so this case rests on
@@ -85,7 +89,10 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
   as `Name:value`, would pass, so the contributing guide asks people to read a log before sharing
   it. The log does name servers, their addresses, user names and files. A
   crash of the engine (a Go panic) is written by Go's runtime straight to the system log under
-  the `Go` tag, without redaction; that tag is not part of the log the guide asks for.
+  the `Go` tag, without redaction; that tag is not part of the log the guide asks for. A crash
+  report holds the panic's message in full (an error's text, which can quote an address with its
+  password), the names of the functions that were running and their source lines; argument
+  values appear only as numbers.
 - **Browser sign-in** (`engine/pkce.go`, `engine/signin.go`): PKCE with no client secret in the
   app for Dropbox and OneDrive; the loopback receiver on port 53682 holds both `127.0.0.1` and
   `[::1]`, or refuses to start, so another app on the device can't take the answer.
@@ -119,6 +126,21 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
   downloaded or installed.
 - **The test harness** (`src-debug/`) exists only in debug builds and answers only adb (its
   receiver requires `android.permission.DUMP`). A release build that contains it is a bug.
+
+## Known limits
+
+- **An NFS server can make the app allocate a lot of memory.** The NFS client Driveway uses
+  (`github.com/willscott/go-nfs-client`) reads a reply's record length and allocates that many
+  bytes before reading them, up to 2 GiB. Some lengths inside a reply can claim more: up to 4 GiB
+  for a file handle or a link's target, and about 16 GiB for the list of sign-in kinds a mount
+  reply carries. It
+  dials the server itself, so Driveway has no place to bound what it reads short of relaying every
+  NFS byte through a second connection. A server you add can therefore push the app toward
+  running out of memory, which ends it. The same client panics on some replies it can't decode
+  (a reply cut short); the engine recovers only those panics, raised by the client's own reply
+  decoding, fails the call, and drops the connection (`engine/nfs/call.go`). The fix
+  belongs upstream (errors instead of panics, and a bound on the record size); it has not been
+  proposed there yet.
 
 rclone and the other Go modules compiled into the engine are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); report problems in them upstream as well.

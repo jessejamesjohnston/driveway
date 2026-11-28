@@ -68,6 +68,59 @@ public final class KindsTest {
     return new Kinds.Field(key, key, "", Kinds.Type.TEXT, false, false, "");
   }
 
+  /** A secret no sentence of Driveway's could hold: if any part of it shows, typed text was echoed. */
+  private static final String SECRET = "QZmk7731";
+
+  /**
+   * Every refusal the Server field can give (Kinds.address, the sentence filled in from the real
+   * strings.xml with problemArgs, which is also what the field's state description says) never
+   * repeats what was typed: generated from user names, passwords with the secret in every place a
+   * password can sit, hosts, ports, folders and schemes, on every kind with a Server field.
+   */
+  private static void refusalsNeverEchoTypedText() throws Exception {
+    java.util.Map<String, String> byName = new java.util.HashMap<>();
+    for (StringStyleTest.Entry e : StringStyleTest.entries(new java.io.File(System.getProperty("driveway.strings", "res/values/strings.xml")))) {
+      byName.put(e.name, e.text);
+    }
+    java.util.Map<Integer, String> text = new java.util.HashMap<>();
+    for (java.lang.reflect.Field f : R.string.class.getFields()) text.put(f.getInt(null), byName.get(f.getName()));
+    String[] users = {"", "alice", "a.b-c"};
+    String[] passwords = {null, SECRET, "2024/" + SECRET, SECRET + ":x", "p@" + SECRET, "22" + SECRET};
+    String[] hosts = {"nas.local", "192.0.2.10", "[2001:db8::1]", SECRET + ".example"};
+    String[] tails = {"", ":22", ":" + SECRET, ":99999" + SECRET.replaceAll("[^0-9]", ""), "/srv/" + SECRET, "\\" + SECRET};
+    String[] schemes = {"", "sftp://", "https://", SECRET.toLowerCase() + "://"};
+    int refused = 0, echoed = 0, kept = 0, n = 0;
+    for (String backend : new String[] {"sftp", "smb", "nfs", "ftp"}) {
+      for (String scheme : schemes) {
+        for (String user : users) {
+          for (String pass : passwords) {
+            for (String host : hosts) {
+              for (String tail : tails) {
+                String login = user.isEmpty() && pass == null ? "" : user + (pass == null ? "" : ":" + pass) + "@";
+                for (String typed : new String[] {scheme + login + host + tail, user + ":" + pass + tail, pass + tail}) {
+                  n++;
+                  Kinds.Address a = Kinds.address(typed, backend);
+                  if (a.problem == 0) continue;
+                  refused++;
+                  if ((a.host != null || Kinds.split(typed, "", "22", backend).host != null) && kept++ < 3) {
+                    check(false, "a refused Server field keeps what was typed: " + typed);
+                  }
+                  String said = String.format(java.util.Locale.ROOT, text.get(a.problem), Kinds.problemArgs(a, "SFTP", "Server"));
+                  if (said.contains(SECRET.substring(0, 4)) || said.toLowerCase().contains(SECRET.toLowerCase().substring(4))) {
+                    if (echoed++ < 5) check(false, "a refusal repeats what was typed: " + typed + " -> " + said);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    check(refused > 1000, "the Server field's refusals were generated (" + refused + " of " + n + ")");
+    check(echoed == 0, "no refusal repeats what was typed (" + echoed + " did)");
+    check(kept == 0, "a refused Server field keeps no copy of what was typed (" + kept + " did)");
+  }
+
   public static void main(String[] args) throws Exception {
     realCatalog();
     addresses();
@@ -77,18 +130,19 @@ public final class KindsTest {
     signIn();
     setupAnswers();
     layout();
+    refusalsNeverEchoTypedText();
     System.out.println(failures == 0 ? "KindsTest: all passed" : "KindsTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
   }
 
   /** One Server field typed into a kind's form: the host, port and problem it splits into. */
-  private static void address(String backend, String typed, String host, String port, int problem, String bad) {
+  private static void address(String backend, String typed, String host, String port, int problem) {
     Kinds.Address a = Kinds.address(typed, backend);
-    boolean ok = problem != 0 ? a.problem == problem && eq(a.bad, bad)
+    boolean ok = problem != 0 ? a.problem == problem
         : a.problem == 0 && eq(a.host, host) && eq(a.port, port);
-    check(ok, backend + " Server \"" + typed + "\" -> " + (problem != 0 ? "problem " + bad
+    check(ok, backend + " Server \"" + typed + "\" -> " + (problem != 0 ? "problem " + problem
         : host + (port == null ? " (no port)" : " port " + port))
-        + (ok ? "" : " (got " + a.host + ", " + a.port + ", " + a.problem + ", " + a.bad + ")"));
+        + (ok ? "" : " (got " + a.host + ", " + a.port + ", " + a.problem + ")"));
   }
 
   /**
@@ -114,8 +168,8 @@ public final class KindsTest {
     check(s.host.equals("2001:db8::1") && s.port.equals("445") && s.note == R.string.address_port_set,
         "leaving Server: a bracketed IPv6 address and its port");
     s = Kinds.split("nas.local:ssh", "2200", "22", "sftp");
-    check(s.address.problem == R.string.address_port_bad && s.host.equals("nas.local:ssh") && s.port.equals("2200")
-        && s.note == 0, "leaving Server: what can't be used stays as typed, Port untouched");
+    check(s.address.problem == R.string.address_port_bad && s.host == null && s.port.equals("2200")
+        && s.note == 0, "leaving Server: what can't be used is left in the field (no copy kept), Port untouched");
   }
 
   /**
@@ -245,27 +299,27 @@ public final class KindsTest {
         "a host key type with no usual file names none");
 
     // A host alone, and with a port.
-    address("sftp", "nas.local", "nas.local", null, 0, null);
-    address("sftp", "  192.0.2.10  ", "192.0.2.10", null, 0, null);
-    address("sftp", "192.0.2.10:2222", "192.0.2.10", "2222", 0, null);
-    address("smb", "nas.local:1445", "nas.local", "1445", 0, null);
-    address("nfs", "nas.local:2049", "nas.local", "2049", 0, null);
-    address("ftp", "ftp.example.com:2121", "ftp.example.com", "2121", 0, null);
-    address("sftp", "nas.local:02222", "nas.local", "2222", 0, null);
-    address("sftp", "nas.local:65535", "nas.local", "65535", 0, null);
+    address("sftp", "nas.local", "nas.local", null, 0);
+    address("sftp", "  192.0.2.10  ", "192.0.2.10", null, 0);
+    address("sftp", "192.0.2.10:2222", "192.0.2.10", "2222", 0);
+    address("smb", "nas.local:1445", "nas.local", "1445", 0);
+    address("nfs", "nas.local:2049", "nas.local", "2049", 0);
+    address("ftp", "ftp.example.com:2121", "ftp.example.com", "2121", 0);
+    address("sftp", "nas.local:02222", "nas.local", "2222", 0);
+    address("sftp", "nas.local:65535", "nas.local", "65535", 0);
     // A trailing colon is no port.
-    address("sftp", "nas.local:", "nas.local", null, 0, null);
+    address("sftp", "nas.local:", "nas.local", null, 0);
     // IPv6: bracketed with or without a port, bare is a host (no port to split off).
-    address("sftp", "[2001:db8::1]:2222", "2001:db8::1", "2222", 0, null);
-    address("sftp", "[::1]:2222", "::1", "2222", 0, null);
-    address("sftp", "[2001:db8::1]", "2001:db8::1", null, 0, null);
-    address("sftp", "[2001:db8::1]:", "2001:db8::1", null, 0, null);
-    address("sftp", "::1", "::1", null, 0, null);
-    address("sftp", "2001:db8::1", "2001:db8::1", null, 0, null);
-    address("sftp", "fe80::1%wlan0", "fe80::1%wlan0", null, 0, null);
-    address("sftp", "[2001:db8::1", null, null, R.string.address_ipv6, "[2001:db8::1");
-    address("sftp", "[2001:db8::1]2222", null, null, R.string.address_ipv6, "[2001:db8::1]2222");
-    address("sftp", "[]:22", null, null, R.string.address_ipv6, "[]:22");
+    address("sftp", "[2001:db8::1]:2222", "2001:db8::1", "2222", 0);
+    address("sftp", "[::1]:2222", "::1", "2222", 0);
+    address("sftp", "[2001:db8::1]", "2001:db8::1", null, 0);
+    address("sftp", "[2001:db8::1]:", "2001:db8::1", null, 0);
+    address("sftp", "::1", "::1", null, 0);
+    address("sftp", "2001:db8::1", "2001:db8::1", null, 0);
+    address("sftp", "fe80::1%wlan0", "fe80::1%wlan0", null, 0);
+    address("sftp", "[2001:db8::1", null, null, R.string.address_ipv6);
+    address("sftp", "[2001:db8::1]2222", null, null, R.string.address_ipv6);
+    address("sftp", "[]:22", null, null, R.string.address_ipv6);
     // One saved form for a host, whatever was typed: an IPv6 address bare (the
     // engine adds the brackets each backend needs, engine/hosts.go). What a
     // split leaves in Server splits again to the same host and no port, so a
@@ -281,34 +335,34 @@ public final class KindsTest {
       }
     }
     // A port that isn't one: said, never dropped.
-    address("sftp", "nas.local:ssh", null, null, R.string.address_port_bad, "ssh");
-    address("sftp", "nas.local:+22", null, null, R.string.address_port_bad, "+22");
-    address("sftp", "nas.local:22 22", null, null, R.string.address_port_bad, "22 22");
-    address("sftp", "nas.local:0", null, null, R.string.address_port_range, "0");
-    address("sftp", "nas.local:65536", null, null, R.string.address_port_range, "65536");
-    address("sftp", "nas.local:99999999999", null, null, R.string.address_port_range, "99999999999");
-    address("sftp", "[2001:db8::1]:x", null, null, R.string.address_port_bad, "x");
+    address("sftp", "nas.local:ssh", null, null, R.string.address_port_bad);
+    address("sftp", "nas.local:+22", null, null, R.string.address_port_bad);
+    address("sftp", "nas.local:22 22", null, null, R.string.address_port_bad);
+    address("sftp", "nas.local:0", null, null, R.string.address_port_range);
+    address("sftp", "nas.local:65536", null, null, R.string.address_port_range);
+    address("sftp", "nas.local:99999999999", null, null, R.string.address_port_range);
+    address("sftp", "[2001:db8::1]:x", null, null, R.string.address_port_bad);
     // The kind's own links, without a folder.
-    address("sftp", "sftp://nas.local:2222", "nas.local", "2222", 0, null);
-    address("sftp", "SFTP://nas.local/", "nas.local", null, 0, null);
-    address("sftp", "ssh://[2001:db8::1]:2222", "2001:db8::1", "2222", 0, null);
-    address("smb", "smb://nas.local", "nas.local", null, 0, null);
-    address("ftp", "ftp://ftp.example.com:21", "ftp.example.com", "21", 0, null);
+    address("sftp", "sftp://nas.local:2222", "nas.local", "2222", 0);
+    address("sftp", "SFTP://nas.local/", "nas.local", null, 0);
+    address("sftp", "ssh://[2001:db8::1]:2222", "2001:db8::1", "2222", 0);
+    address("smb", "smb://nas.local", "nas.local", null, 0);
+    address("ftp", "ftp://ftp.example.com:21", "ftp.example.com", "21", 0);
     // A folder, a user name or another kind's link: said, never looked up as a name.
-    address("sftp", "sftp://nas.local:22/srv/files", null, null, R.string.address_folder, "/srv/files");
-    address("smb", "smb://nas.local/share", null, null, R.string.address_folder, "/share");
-    address("smb", "nas.local/share", null, null, R.string.address_folder, "/share");
+    address("sftp", "sftp://nas.local:22/srv/files", null, null, R.string.address_folder);
+    address("smb", "smb://nas.local/share", null, null, R.string.address_folder);
+    address("smb", "nas.local/share", null, null, R.string.address_folder);
     // SMB's Windows form: the name is understood, a share is pointed out as typed.
-    address("smb", "\\\\nas", "nas", null, 0, null);
-    address("smb", "\\\\nas.local\\", "nas.local", null, 0, null);
-    address("smb", "\\\\nas\\share", null, null, R.string.address_folder, "\\share");
-    address("smb", "\\\\192.0.2.10\\share\\photos", null, null, R.string.address_folder, "\\share\\photos");
-    address("smb", "nas\\share", null, null, R.string.address_folder, "\\share");
-    address("sftp", "https://cloud.example.com/dav", null, null, R.string.address_scheme, "https://");
-    address("sftp", "smb://nas.local", null, null, R.string.address_scheme, "smb://");
-    address("nfs", "ftp://nas.local", null, null, R.string.address_scheme, "ftp://");
-    address("sftp", "driveway@nas", null, null, R.string.address_user, "driveway@");
-    address("sftp", "sftp://driveway@nas:2222", null, null, R.string.address_user, "driveway@");
+    address("smb", "\\\\nas", "nas", null, 0);
+    address("smb", "\\\\nas.local\\", "nas.local", null, 0);
+    address("smb", "\\\\nas\\share", null, null, R.string.address_folder);
+    address("smb", "\\\\192.0.2.10\\share\\photos", null, null, R.string.address_folder);
+    address("smb", "nas\\share", null, null, R.string.address_folder);
+    address("sftp", "https://cloud.example.com/dav", null, null, R.string.address_scheme);
+    address("sftp", "smb://nas.local", null, null, R.string.address_scheme);
+    address("nfs", "ftp://nas.local", null, null, R.string.address_scheme);
+    address("sftp", "driveway@nas", null, null, R.string.address_user);
+    address("sftp", "sftp://driveway@nas:2222", null, null, R.string.address_user);
   }
 
   /** Every service the engine lists, as the app builds it. */
@@ -624,7 +678,7 @@ public final class KindsTest {
     check(Kinds.browser(Kinds.of("drive"), token) && Kinds.browser(Kinds.of("pcloud"), token),
         "real: those servers still sign in with their token");
 
-    // changeRestores(): Change can bring back a server whose sign-in ended
+    // changeRestores(): Edit can bring back a server whose sign-in ended
     // only where the form has another way in (a key file, an API key).
     for (String b : new String[] {"drive", "google cloud storage", "box", "premiumizeme", "jottacloud"}) {
       check(Kinds.changeRestores(Kinds.of(b)), "real: " + b + "'s form has another way in");

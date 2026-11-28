@@ -170,17 +170,23 @@ final class Kinds {
     final String host;
     /** The port typed with it ("2222", leading zeros dropped), or null for none. */
     final String port;
-    /** Why it can't be used as it is (an R.string id), or 0. */
+    /** Why it can't be used as it is (an R.string id), or 0; with a problem, host is null. */
     final int problem;
-    /** The part of what was typed that the problem names. */
-    final String bad;
 
-    Address(String host, String port, int problem, String bad) {
+    Address(String host, String port, int problem) {
       this.host = host;
       this.port = port;
       this.problem = problem;
-      this.bad = bad;
     }
+  }
+
+  /**
+   * The arguments of a Server-field problem's sentence (Address.problem): the kind's label for a
+   * link of another kind, the field's label otherwise. Never any part of what was typed, which
+   * could hold a password.
+   */
+  static Object[] problemArgs(Address a, String kindLabel, String fieldLabel) {
+    return new Object[] {a.problem == R.string.address_scheme ? kindLabel : fieldLabel};
   }
 
   /**
@@ -191,7 +197,7 @@ final class Kinds {
   static final class Split {
     /** What was typed, split; when it has a problem, nothing changes. */
     final Address address;
-    /** What Server shows afterwards. */
+    /** What Server shows afterwards; null when it has a problem (the field keeps what was typed). */
     final String host;
     /** What Port holds afterwards (as it was when no port was typed). */
     final String port;
@@ -216,7 +222,7 @@ final class Kinds {
   static Split split(String typed, String portNow, String fallback, String backend) {
     Address a = address(typed, backend);
     String before = portNow.trim();
-    if (a.problem != 0) return new Split(a, typed, portNow, 0, null);
+    if (a.problem != 0) return new Split(a, null, portNow, 0, null);
     if (a.port == null || a.port.equals(before)) return new Split(a, a.host, portNow, 0, null);
     boolean replaces = !before.isEmpty() && !before.equals(fallback);
     return new Split(a, a.host, a.port, replaces ? R.string.address_port_moved : R.string.address_port_set,
@@ -410,9 +416,9 @@ final class Kinds {
    * without brackets ("::1", two colons or more) is a host with no port. A
    * trailing colon has no port. Anything else that can't be a host (a port
    * that isn't 1 to 65535, another kind's link, a folder, a user name before
-   * an "@") is a problem, said in plain words, never a host to look up. On
-   * SMB, the Windows form "\\nas\share" is read as "nas/share": the
-   * name, and a folder said in the form it was typed.
+   * an "@") is a problem, said in plain words that never repeat what was
+   * typed, never a host to look up. On SMB, the Windows form "\\nas\share"
+   * is read as "nas/share": the name, and a folder.
    */
   static Address address(String typed, String backend) {
     String s = typed.trim();
@@ -421,39 +427,36 @@ final class Kinds {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([A-Za-z][A-Za-z0-9+.-]*)://(.*)$").matcher(s);
     if (m.matches()) {
       String scheme = m.group(1).toLowerCase(java.util.Locale.ROOT);
-      if (!schemes(backend).contains(scheme)) return new Address(s, null, R.string.address_scheme, scheme + "://");
+      if (!schemes(backend).contains(scheme)) return new Address(null, null, R.string.address_scheme);
       s = m.group(2);
     }
     int slash = s.indexOf('/');
     if (slash >= 0) {
-      if (!s.substring(slash).matches("/*")) {
-        String folder = s.substring(slash);
-        return new Address(s, null, R.string.address_folder, windows ? folder.replace('/', '\\') : folder);
-      }
+      if (!s.substring(slash).matches("/*")) return new Address(null, null, R.string.address_folder);
       s = s.substring(0, slash);
     }
     int at = s.lastIndexOf('@');
-    if (at >= 0) return new Address(s, null, R.string.address_user, s.substring(0, at + 1));
+    if (at >= 0) return new Address(null, null, R.string.address_user);
     String host, port;
     if (s.startsWith("[")) {
       int close = s.indexOf(']');
       String tail = close < 0 ? "" : s.substring(close + 1);
-      if (close < 2 || !(tail.isEmpty() || tail.startsWith(":"))) return new Address(s, null, R.string.address_ipv6, s);
+      if (close < 2 || !(tail.isEmpty() || tail.startsWith(":"))) return new Address(null, null, R.string.address_ipv6);
       host = s.substring(1, close);
       port = tail.isEmpty() ? "" : tail.substring(1);
     } else {
       int colon = s.indexOf(':');
-      if (colon < 0 || s.indexOf(':', colon + 1) >= 0) return new Address(s, null, 0, null);
+      if (colon < 0 || s.indexOf(':', colon + 1) >= 0) return new Address(s, null, 0);
       host = s.substring(0, colon);
       port = s.substring(colon + 1);
     }
-    if (port.isEmpty()) return new Address(host, null, 0, null);
-    if (!port.matches("[0-9]+")) return new Address(host, null, R.string.address_port_bad, port);
+    if (port.isEmpty()) return new Address(host, null, 0);
+    if (!port.matches("[0-9]+")) return new Address(null, null, R.string.address_port_bad);
     String n = port.replaceFirst("^0+(?=.)", "");
     if (n.length() > 5 || Integer.parseInt(n) < 1 || Integer.parseInt(n) > 65535) {
-      return new Address(host, null, R.string.address_port_range, port);
+      return new Address(null, null, R.string.address_port_range);
     }
-    return new Address(host, n, 0, null);
+    return new Address(host, n, 0);
   }
 
   static String label(String backend) {
@@ -704,7 +707,7 @@ final class Kinds {
    * are shown. A HIDDEN service (state) or one with no way in (UNAVAILABLE:
    * a sign-in that would borrow an app registration built into rclone and
    * no other way in, or a config file on disk) is listed nowhere; a server
-   * of one added before keeps working: its card, Change and Files. The
+   * of one added before keeps working: its card, Edit and Files. The
    * engine's catalog decides (engine/forms.go).
    */
   static boolean offered(Kind k) {
@@ -741,7 +744,7 @@ final class Kinds {
   }
 
   /**
-   * Whether Change can bring back a server whose sign-in ended: its form has
+   * Whether Edit can bring back a server whose sign-in ended: its form has
    * another way in (a key file, an API key). For a service with no way in
    * (pCloud and the like) nothing on the form can.
    */

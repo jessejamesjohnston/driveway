@@ -5,6 +5,9 @@ package nfs
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,8 +20,9 @@ import (
 
 // The NFS client panics on some replies it can't read (a denied call, an
 // accepted reply cut short). From a server that sends one, the call fails;
-// the app (the whole documents provider) keeps running, and the next call
-// works.
+// the connection it came on is dropped (the client's state after the panic
+// is unknown), the app (the whole documents provider) keeps running, and the
+// next call works on a new connection.
 func TestMalformedReply(t *testing.T) {
 	needServers(t)
 	p := newProxy(t, "127.0.0.1:0")
@@ -39,8 +43,12 @@ func TestMalformedReply(t *testing.T) {
 			}
 			return fault{}
 		})
+		before := f.current()
 		if _, err := f.NewObject(ctx, ""); err == nil || !strings.Contains(err.Error(), "reply that can't be read") {
 			t.Errorf("%s: %v", tc.name, err)
+		}
+		if after := f.current(); after != nil && after == before {
+			t.Errorf("%s: the connection the unreadable reply came on is still in use", tc.name)
 		}
 		// The root is a folder: the server answered properly this time.
 		if _, err := f.NewObject(ctx, ""); !errors.Is(err, fs.ErrorIsDir) {
@@ -108,5 +116,35 @@ func TestShutdownUnmountFails(t *testing.T) {
 				p.waitMountEnds(t, 1, 2*time.Second)
 			}
 		})
+	}
+}
+
+// A bug in Driveway's own code inside an NFS call is not recovered: only the
+// NFS client's own panics on a reply it can't read are (boundedWithin). A
+// nil dereference, and a string panic raised outside the client's package,
+// each end the process, in a child of this test.
+func TestOwnPanicInACallIsNotRecovered(t *testing.T) {
+	switch os.Getenv("DRIVEWAY_NFS_OWN_PANIC") {
+	case "nil":
+		f := &Fs{}
+		err := f.boundedWithin(5*time.Second, func() error {
+			var p *Fs
+			return errors.New(p.name)
+		})
+		fmt.Printf("RECOVERED: %v\n", err)
+		return
+	case "string":
+		f := &Fs{}
+		err := f.boundedWithin(5*time.Second, func() error { panic("a bug in Driveway's own code") })
+		fmt.Printf("RECOVERED: %v\n", err)
+		return
+	}
+	for kind, want := range map[string]string{"nil": "nil pointer dereference", "string": "a bug in Driveway's own code"} {
+		cmd := exec.Command(os.Args[0], "-test.run", "^TestOwnPanicInACallIsNotRecovered$", "-test.count", "1")
+		cmd.Env = append(os.Environ(), "DRIVEWAY_NFS_OWN_PANIC="+kind)
+		out, err := cmd.CombinedOutput()
+		if err == nil || strings.Contains(string(out), "RECOVERED") || !strings.Contains(string(out), want) {
+			t.Errorf("%s panic in an NFS call: exit %v, want the process to end with %q:\n%s", kind, err, want, out)
+		}
 	}
 }

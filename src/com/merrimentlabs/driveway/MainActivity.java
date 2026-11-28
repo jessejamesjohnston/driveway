@@ -35,10 +35,10 @@ import java.util.List;
  * Add a server. Everyday use is in Files itself.
  */
 public final class MainActivity extends Activity {
-  static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+  static final String LOCAL_NETWORK = Permissions.LOCAL_NETWORK;
 
   /** The page's width; wide enough for two columns of cards in an expanded window. */
-  private static final int WIDE_PAGE = 1040;
+  private static final int WIDE_PAGE = HomeLayout.WIDE_PAGE_DP;
   /**
    * Each card column's least width: two columns from a 600dp window (small
    * tablets, half-width desktop windows). A 600dp window
@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
    * text widens the column (Layouts.Grid), so at 200% the cards stay in one
    * column until about 850dp.
    */
-  static final int CARD_COLUMN = 264;
+  static final int CARD_COLUMN = HomeLayout.CARD_COLUMN_DP;
 
   private LinearLayout localNetwork;
   private LinearLayout foundLine;
@@ -74,7 +74,8 @@ public final class MainActivity extends Activity {
     // The weekly update check's job, armed again after a device restart
     // (only when the person turned the check on).
     UpdateJob.sync(this);
-    LinearLayout col = Ui.page(this, WIDE_PAGE);
+    page = Ui.pageWithBar(this, WIDE_PAGE);
+    col = page.col;
     setTitle(R.string.app_name);
 
     LinearLayout top = Ui.row(this);
@@ -98,7 +99,8 @@ public final class MainActivity extends Activity {
     Ui.announces(needed);
     localNetwork.addView(needed);
     // Android's dialog while it still asks; App info once it was refused for good.
-    Ui.addStart(localNetwork, Ui.flat(this, getString(R.string.allow_nearby), v -> Permissions.allow(this, ASK_BANNER, LOCAL_NETWORK)));
+    allowNearby = Ui.flat(this, getString(R.string.allow_nearby), v -> Permissions.allow(this, ASK_BANNER, LOCAL_NETWORK));
+    Ui.addStart(localNetwork, allowNearby);
     LinearLayout.LayoutParams blp = Ui.matchWidth();
     blp.bottomMargin = Ui.dp(this, 12);
     col.addView(localNetwork, blp);
@@ -116,12 +118,50 @@ public final class MainActivity extends Activity {
     empty = emptyState();
     col.addView(empty);
 
-    col.addView(Ui.gap(this, 16));
-    col.addView(Ui.actions(this,
+    actionsGap = Ui.gap(this, 16);
+    col.addView(actionsGap);
+    actions = Ui.actions(this,
         Ui.button(this, getString(R.string.add_server), R.drawable.ic_add, v -> withPermissions(ASK_ADD)),
-        Ui.flat(this, getString(R.string.open_files), R.drawable.ic_open_in_new, v -> openFiles(null))));
+        Ui.flat(this, getString(R.string.open_files), R.drawable.ic_open_in_new, v -> openFiles(null)));
+    // On a phone the buttons sit in the pinned bar, so they never scroll away however long the
+    // list is; in a window wide enough for two columns of cards they stay after the list. Decided
+    // from the window now, then from the column's real width whenever it changes.
+    android.graphics.Rect win = getWindowManager().getCurrentWindowMetrics().getBounds();
+    placeActions(HomeLayout.pinnedAt(Math.round(win.width() / getResources().getDisplayMetrics().density),
+        getResources().getConfiguration().fontScale));
+    col.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+      boolean pin = HomeLayout.pinned(r - l - v.getPaddingLeft() - v.getPaddingRight(),
+          getResources().getDisplayMetrics().density, getResources().getConfiguration().fontScale);
+      if (pin != pinned) v.post(() -> placeActions(pin));
+    });
 
     discovery = new Discovery(this, this::showFound);
+  }
+
+  private Ui.Page page;
+  private LinearLayout col;
+  /** Add a server and Open Files, and the gap above them when they follow the list. */
+  private Layouts.Flow actions;
+  private View actionsGap;
+  private boolean pinned;
+
+  /**
+   * Puts the same two buttons in the pinned bar (pin: Add a server at the start, Open Files at the
+   * end) or right after the list, side by side. The bar comes after the list for Tab, and the list
+   * scrolls above it, so its last card is never under the bar.
+   */
+  private void placeActions(boolean pin) {
+    if (actions.getParent() != null && pin == pinned) return;
+    pinned = pin;
+    if (actions.getParent() != null) ((android.view.ViewGroup) actions.getParent()).removeView(actions);
+    if (pin) {
+      page.bar.addView(actions, Ui.weight());
+    } else {
+      col.addView(actions, col.indexOfChild(actionsGap) + 1);
+    }
+    actionsGap.setVisibility(pin ? View.GONE : View.VISIBLE);
+    // In the bar, Open Files sits at the end (on its own line's end when large text wraps them).
+    actions.setLastAtEnd(HomeLayout.endsApart(pin, actions.getChildCount()));
   }
 
   private LinearLayout emptyState() {
@@ -140,7 +180,6 @@ public final class MainActivity extends Activity {
   }
 
   private static final int ASK_ADD = 1;
-  private static final int ASK_LOOK = 2;
   private static final int ASK_ADD_FOUND = 3;
   private static final int ASK_BANNER = 5;
   /** A found server's Add, waiting for the permission answer. */
@@ -148,21 +187,33 @@ public final class MainActivity extends Activity {
 
   /**
    * Asks for what Driveway needs only when it first needs it: the first time
-   * you add a server or look for one. Local network reaches servers at home
+   * you add a server. Nearby devices reaches servers on the local network
    * (Android 17+); notifications say a save failed, with Try again.
    */
   private void withPermissions(int then) {
-    List<String> ask = new ArrayList<>();
-    if (!hasLocalNetwork(this)) ask.add(LOCAL_NETWORK);
-    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      ask.add(Manifest.permission.POST_NOTIFICATIONS);
+    // One permission per ask, each after its sentence: only what Android
+    // will still ask about, not what the person put off before (Not now;
+    // Settings keeps an Allow for each), and not what was asked a moment
+    // ago in this same round.
+    // Adding a server uses Nearby devices and notifications (a save that
+    // didn't reach the server says so). Looking for servers asks on the add
+    // screen (ServerActivity).
+    String[] needed = {LOCAL_NETWORK, Manifest.permission.POST_NOTIFICATIONS};
+    for (String p : needed) {
+      if (Permissions.granted(this, p) || !Permissions.canAsk(this, p) || Permissions.putOff(this, p, PermissionWhy.For.ADDING)
+          || askedThisRound.contains(p)) {
+        continue;
+      }
+      askedThisRound.add(p);
+      Permissions.explainThenAsk(this, p, PermissionWhy.For.ADDING, then, () -> withPermissions(then));
+      return;
     }
-    if (ask.isEmpty()) {
-      proceed(then);
-    } else {
-      Permissions.request(this, ask.toArray(new String[0]), then);
-    }
+    askedThisRound.clear();
+    proceed(then);
   }
+
+  /** The permissions withPermissions has asked about since the action that needed them began. */
+  private final java.util.Set<String> askedThisRound = new java.util.HashSet<>();
 
   private void proceed(int what) {
     if (what == ASK_ADD) {
@@ -170,8 +221,6 @@ public final class MainActivity extends Activity {
     } else if (what == ASK_ADD_FOUND && addFound != null) {
       startActivity(addFound);
       addFound = null;
-    } else if (what == ASK_LOOK && hasLocalNetwork(this)) {
-      startLooking();
     }
   }
 
@@ -185,8 +234,12 @@ public final class MainActivity extends Activity {
     looking = true;
   }
 
+  /** The banner's Allow Nearby devices, or Open Settings once refused for good. */
+  private android.widget.Button allowNearby;
+
   private void showPermissionState() {
     boolean granted = hasLocalNetwork(this);
+    allowNearby.setText(Permissions.allowLabel(this, LOCAL_NETWORK, R.string.allow_nearby));
     // The banner only matters once there are servers to reach.
     localNetwork.setVisibility(!granted && !Servers.get(this).all().isEmpty() ? View.VISIBLE : View.GONE);
     if (granted) startLooking();
@@ -239,6 +292,7 @@ public final class MainActivity extends Activity {
       b.append(s.id).append('|').append(s.label).append('|').append(s.summary()).append('|').append(s.folder)
           .append('|').append(Problems.of(this, s.id));
       for (Uploads.Failed f : Uploads.failedFor(s.id)) b.append('|').append(f.path).append(f.file.getName()).append(f.why);
+      for (String full : FullSaves.pathsFor(s.id)) b.append("|full:").append(full);
       b.append('\n');
     }
     return b.toString();
@@ -330,7 +384,7 @@ public final class MainActivity extends Activity {
       head.setContentDescription(getString(R.string.open_named, s.label) + whereSaid);
       Ui.pressable(head, 16);
     }
-    // Long press, right-click, the Menu key or Shift+F10: Open, Change, Remove.
+    // Long press, right-click, the Menu key or Shift+F10: Open, Edit, Remove.
     registerForContextMenu(head);
     head.setOnContextClickListener(View::showContextMenu);
 
@@ -358,7 +412,7 @@ public final class MainActivity extends Activity {
     } else if (Problems.SIGN_IN.equals(problem)) {
       // Signed in through the browser before Driveway stopped offering its
       // service's browser sign-in: no signing in again (it would borrow
-      // rclone's registration), Change where the form has another way in.
+      // rclone's registration), Edit where the form has another way in.
       Kinds.Kind kind = Kinds.of(s.backend);
       boolean again = Kinds.signsInAgain(kind, s.params);
       if (!again && !Kinds.changeRestores(kind)) {
@@ -375,20 +429,21 @@ public final class MainActivity extends Activity {
         problems.addView(Ui.strip(this, true, getString(R.string.problem_signin, s.label), fix), stripParams());
       }
     } else if (Problems.settingsField(problem) != null) {
-      // Settings the engine refused when Driveway started: which one, and Change.
+      // Settings the engine refused when Driveway started: which one, and Edit.
       String field = Problems.settingsField(problem);
       View fix = Ui.tonal(this, getString(R.string.edit), v -> edit(s));
       fix.setContentDescription(getString(R.string.edit_named, s.label));
       fix.setTag(s.id + "/fix");
       problems.addView(Ui.strip(this, true, field.isEmpty() ? getString(R.string.err_bad_settings, s.label)
           : getString(R.string.problem_settings, s.label, Kinds.fieldLabel(Kinds.of(s.backend), field)), fix), stripParams());
-    } else if (Problems.IDENTITY.equals(problem) || Problems.UNCONFIRMED.equals(problem)) {
-      View fix = Ui.tonal(this, getString(R.string.check_identity), v -> fix(s, ServerActivity.FIX_IDENTITY));
-      fix.setContentDescription(getString(R.string.check_identity_named, s.label));
+    } else if (IdentityState.strip(problem) != null) {
+      // Not connected yet (Connect), a key to check, or a changed key (Check identity): each opens
+      // the identity check, which connects and asks about the server's key (IdentityState).
+      IdentityState.Strip st = IdentityState.strip(problem);
+      View fix = Ui.tonal(this, getString(st.action), v -> fix(s, st.fix));
+      fix.setContentDescription(getString(st.named, s.label));
       fix.setTag(s.id + "/fix");
-      boolean changed = Problems.IDENTITY.equals(problem);
-      problems.addView(Ui.strip(this, changed, getString(changed ? R.string.problem_identity : R.string.problem_unconfirmed,
-          s.label), fix), stripParams());
+      problems.addView(Ui.strip(this, st.warning, getString(st.sentence, s.label), fix), stripParams());
     }
     List<Uploads.Failed> failed = Uploads.failedFor(s.id);
     for (int i = 0; i < failed.size() && i < 3; i++) {
@@ -408,6 +463,17 @@ public final class MainActivity extends Activity {
       TextView more3 = Ui.secondary(this, getResources().getQuantityString(R.plurals.saves_waiting_more, failed.size() - 3, failed.size() - 3));
       more3.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 8));
       problems.addView(more3);
+    }
+    // Saves the device had no room for: nothing complete was kept, so no
+    // Try again, only what the notification says until it's dismissed or
+    // the next save of the file arrives.
+    for (String path : FullSaves.pathsFor(s.id)) {
+      View dismiss = Ui.flat(this, getString(R.string.dismiss), v -> Uploads.dismissFull(this, s.id, path));
+      dismiss.setContentDescription(getString(R.string.dismiss_named, path, s.label));
+      dismiss.setTag(s.id + "/dismiss/" + path);
+      String name = path.substring(path.lastIndexOf('/') + 1);
+      String said = Errors.closed(getString(R.string.upload_failed, name, s.label)) + " " + getString(R.string.err_device_full);
+      problems.addView(Ui.strip(this, false, said, dismiss), stripParams());
     }
     if (problems.getChildCount() > 0) card.addView(problems);
     return card;
@@ -606,20 +672,17 @@ public final class MainActivity extends Activity {
   }
 
   static boolean hasLocalNetwork(android.content.Context c) {
-    try {
-      c.getPackageManager().getPermissionInfo(LOCAL_NETWORK, 0);
-    } catch (PackageManager.NameNotFoundException e) {
-      return true; // Android before 17: no such permission, nothing to ask
-    }
-    return c.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+    return Permissions.hasLocalNetwork(c);
   }
 
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
     showPermissionState();
-    // Adding goes ahead either way: without the permission, the checklist
-    // says what's missing.
-    proceed(requestCode);
+    // The banner's Allow asks for Nearby devices alone. Otherwise the next
+    // permission, then the action goes ahead either way: without a
+    // permission, the checklist says what's missing.
+    if (requestCode == ASK_BANNER) return;
+    withPermissions(requestCode);
   }
 
   /** Files at the server's top folder; for null, at Driveway's first server (Files itself with none). */

@@ -151,11 +151,14 @@ func checkSettings(ri *fs.RegInfo, m map[string]any) verdict {
 		if !ok {
 			continue
 		}
+		name := ri.Name + "." + o.Name
 		s := strings.TrimSpace(fmtValue(v))
 		if s == "" {
+			if wholeURL[name] && fmtValue(v) != "" {
+				return verdict{Field: o.Name, Reason: reasonScheme}
+			}
 			continue
 		}
-		name := ri.Name + "." + o.Name
 		a := readAddress(s, o.Name)
 		if a.reason == "" && a.hasUser {
 			switch {
@@ -179,6 +182,19 @@ func checkSettings(ri *fs.RegInfo, m map[string]any) verdict {
 		}
 		if a.reason == reasonAmbiguous && loginInAddress[name] != "" {
 			a.reason = reasonAmbiguousEscape
+		}
+		if a.reason == "" && !a.hasUser && loginInPath(s) {
+			switch {
+			case loginInAddress[name] != "":
+				a.reason = reasonEscape
+			case login:
+				a.reason = reasonLogin
+			default:
+				a.reason = reasonCredentials
+			}
+		}
+		if a.reason == "" && wholeURL[name] && !absoluteHTTP(a.addr) {
+			a.reason = reasonScheme
 		}
 		if a.reason != "" {
 			return verdict{Field: o.Name, Reason: a.reason}
@@ -357,7 +373,7 @@ func readAddress(s, name string) address {
 // The look-alike rule, in one sentence: an address setting may not hold a
 // look-alike of @ anywhere, nor a look-alike of : / ? # or the dot in its
 // authority (from the start to the first ASCII / ? or # after the scheme's
-// //), nor a look-alike of : / ? # in its path when the address holds an @.
+// //). A path is never refused for a look-alike of : / ? # or the dot.
 //
 // A look-alike is a character whose NFKC form differs from it and holds one
 // of @ : / ? # or the dot (＠ ﹫ ： ﹕ ／ ？ ﹖ ＃ ﹟ ． ⁉ ⁇ ℀ …), or one in
@@ -371,12 +387,15 @@ func readAddress(s, name string) address {
 //   - a look-alike colon in the authority, which Koofr's client rewrites
 //     into an address that keeps the password.
 //
-// Anywhere else the separators only matter around an @ (a password needs
-// one after it to end it), so without one a folder may be named with the
-// full-width colon, question mark, number sign or solidus that Chinese and
-// Japanese file names use, and dot forms in a folder are always accepted.
-// Letters in any script stay: an international host name (bücher.example)
-// and folders named in any script are accepted.
+// After the authority ends, a look-alike of : / ? # moves nothing, even for
+// a reader that turns it into the ASCII character: the server part has
+// already ended, and an ASCII @ still ends any login before it. So folders
+// may be named with the full-width colon, question mark, number sign or
+// solidus that Chinese and Japanese names use, or with a script's own
+// colon (Armenian ։, Hebrew ׃), with or without an @ elsewhere in the
+// address (a Nextcloud path with an email address). Letters in any script
+// stay: an international host name (bücher.example) and folders named in
+// any script are accepted.
 func lookalike(s string) bool {
 	// The authority: from the start to the first / ? or # after the
 	// scheme's // (or after the start, without a scheme).
@@ -391,7 +410,6 @@ func lookalike(s string) bool {
 	if i := strings.IndexAny(s[hostStart:], "/?#"); i >= 0 {
 		hostEnd = hostStart + i
 	}
-	at := strings.Contains(s, "@")
 	for i, r := range s {
 		if r < 0x80 {
 			continue
@@ -407,8 +425,6 @@ func lookalike(s string) bool {
 			return true
 		case i < hostEnd && strings.ContainsAny(shape, ":/?#."):
 			return true
-		case at && strings.ContainsAny(shape, ":/?#"):
-			return true
 		}
 	}
 	return false
@@ -417,11 +433,82 @@ func lookalike(s string) bool {
 // shapeLookalikes are confusable forms of @ : / and the dot that NFKC leaves
 // as they are, with the character each looks like: colons (the modifier
 // letter colon, the ratio sign, the raised colon, the Armenian full stop,
-// the Hebrew sof pasuq), slashes (the division and fraction slashes, the big
-// solidus), and the ideographic full stops a Japanese or Chinese keyboard
+// the Hebrew sof pasuq, the Lisu letter tone mya jeu, the runic multiple
+// punctuation), slashes (the division and fraction slashes, the big solidus,
+// the box-drawing diagonal), and the ideographic full stops a Japanese or Chinese keyboard
 // types for a dot (which international host names read as one).
 var shapeLookalikes = map[rune]string{
 	'\ua789': ":", '\u2236': ":", '\u02f8': ":", '\u0589': ":", '\u05c3': ":",
-	'\u2215': "/", '\u2044': "/", '\u29f8': "/",
+	'\ua4fd': ":", '\u16ec': ":",
+	'\u2215': "/", '\u2044': "/", '\u29f8': "/", '\u2571': "/",
 	'\u3002': ".", '\uff61': ".",
+}
+
+// wholeURL names the settings a service hands to Go's url.Parse as they are
+// and uses whatever comes back, ignoring the error: Koofr's client does, and
+// an endpoint Go can't read ("::", a line break, a control character) leaves
+// it with no address, which ends the app on the first request. Such a
+// setting must be a whole http or https address with a host; anything else,
+// including a server's name without https:// (which never connected), is
+// refused here, on its field.
+var wholeURL = map[string]bool{"koofr.endpoint": true}
+
+// absoluteHTTP: s reads as an http or https address with a host.
+func absoluteHTTP(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// loginInPath: s holds a login typed after a separator, where the server
+// part ends before it. https://CORP/alice:pw@nas/ reads as the host CORP
+// and a folder: Go keeps the password in the address and sends it to CORP
+// in the request's path (after ? in its query). The rule: the server part
+// (up to the first ASCII / ? or # after the scheme's //) holds no @, and
+// the first segment after it (up to the next /) holds a colon followed by an
+// @ (ASCII or a look-alike): anywhere after an ASCII colon, since a password
+// may hold a / and run past the first folder; within the first segment after
+// a look-alike colon, which Chinese, Japanese, Armenian and Hebrew folder
+// names hold (会议：2024/alice@example.com stays accepted). A first folder
+// named like notes:2024@home is refused with it; a colon and an @ deeper in
+// the path, or a first folder without both, are not.
+func loginInPath(s string) bool {
+	hostStart := 0
+	if m := schemeAhead.FindStringIndex(s); m != nil {
+		hostStart = m[1]
+		for hostStart < len(s) && s[hostStart] == '/' {
+			hostStart++
+		}
+	}
+	hostEnd := len(s)
+	if i := strings.IndexAny(s[hostStart:], "/?#"); i >= 0 {
+		hostEnd = hostStart + i
+	}
+	if hostEnd >= len(s) || strings.IndexFunc(s[hostStart:hostEnd], isAtLike) >= 0 {
+		return false
+	}
+	rest := s[hostEnd+1:]
+	first := rest
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		first = rest[:i]
+	}
+	colon := strings.IndexFunc(first, isColonLike)
+	switch {
+	case colon < 0:
+		return false
+	case first[colon] == ':':
+		return strings.IndexFunc(rest[colon:], isAtLike) >= 0
+	default:
+		return strings.IndexFunc(first[colon:], isAtLike) >= 0
+	}
+}
+
+// isColonLike: a colon, or a character that looks like one (its NFKC form
+// holds one, or shapeLookalikes says so).
+func isColonLike(r rune) bool {
+	return r == ':' || r >= 0x80 && (shapeLookalikes[r] == ":" || strings.Contains(norm.NFKC.String(string(r)), ":"))
+}
+
+// isAtLike: an @, or a character that looks like one.
+func isAtLike(r rune) bool {
+	return r == '@' || r >= 0x80 && strings.Contains(norm.NFKC.String(string(r)), "@")
 }

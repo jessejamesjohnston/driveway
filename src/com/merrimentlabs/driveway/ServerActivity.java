@@ -77,7 +77,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
   /** Opened from a server card's problem: sign in again, or check its identity. */
   static final String EXTRA_FIX = "fix";
   static final String FIX_SIGN_IN = "signin";
-  static final String FIX_IDENTITY = "identity";
+  static final String FIX_IDENTITY = IdentityState.FIX_IDENTITY;
 
   private enum Screen { WHERE, MORE, DETAILS, CONNECTING, DONE }
 
@@ -176,6 +176,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
     boolean urlSaidNote;
     String addressNote;
     String addressNotePort;
+    boolean keySeen;
     String initial;
     Connection run;
     String search;
@@ -184,12 +185,19 @@ public final class ServerActivity extends Activity implements Connection.Listene
     final Map<String, String> fileSummaries = new LinkedHashMap<>();
     String pickingKey;
     final java.util.Set<String> newShown = new java.util.HashSet<>();
+    // Fields marked as unusable, by setting, with the sentence under each (markProblem).
+    final Map<String, String> marks = new LinkedHashMap<>();
   }
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     page = Ui.pageWithBar(this, Ui.PAGE_WIDTH);
+    // A field that takes focus (Enter or Tab from the one before, a tap) comes fully above the
+    // keyboard with the same margin as a refused one, its sentence too if it has one.
+    page.scroll.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> {
+      if (now instanceof EditText && inPage(now)) reveal((EditText) now, FormViews.problemLine((EditText) now));
+    });
     col = page.col;
     live = this;
     discovery = new Discovery(this, this::showFound);
@@ -281,7 +289,14 @@ public final class ServerActivity extends Activity implements Connection.Listene
       urlSaidNote = k.urlSaidNote;
       addressNote = k.addressNote;
       addressNotePort = k.addressNotePort;
+      keySeen = k.keySeen;
       initial = k.initial;
+      // Put back without scrolling to each one in turn (the last would win, not the focused one).
+      restoringMarks = true;
+      for (Map.Entry<String, String> m : k.marks.entrySet()) {
+        if (inputs.get(m.getKey()) instanceof EditText) markProblem((EditText) inputs.get(m.getKey()), m.getValue(), true);
+      }
+      restoringMarks = false;
     }
     switch (k.screen == null ? Screen.WHERE : k.screen) {
       case MORE:
@@ -348,7 +363,13 @@ public final class ServerActivity extends Activity implements Connection.Listene
     k.urlSaidNote = urlSaidNote;
     k.addressNote = addressNote;
     k.addressNotePort = addressNotePort;
+    k.keySeen = keySeen || run != null && run.fingerprint != null;
     k.initial = initial;
+    for (Map.Entry<String, View> e : inputs.entrySet()) {
+      if (!(e.getValue() instanceof EditText) || !marked.containsKey(e.getValue())) continue;
+      TextView line = FormViews.problemLine((EditText) e.getValue());
+      if (line != null && line.length() > 0) k.marks.put(e.getKey(), line.getText().toString());
+    }
     return k;
   }
 
@@ -615,7 +636,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
   /** A kind of server as a tappable tile: its icon, name and a few words. */
   private View tile(Kinds.Kind k) {
     LinearLayout t = Ui.card(this);
-    t.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 14));
+    t.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
     t.addView(Ui.serviceTile(this, k.backend));
     TextView name = Ui.text(this, k.label, 16, 500);
     name.setPadding(0, Ui.dp(this, 12), 0, 0);
@@ -671,8 +692,16 @@ public final class ServerActivity extends Activity implements Connection.Listene
       LinearLayout box = Ui.column(this);
       box.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 4));
       box.addView(Ui.secondary(this, getString(R.string.look_hint)));
-      Ui.addStart(box, Ui.flat(this, getString(R.string.look_for_servers), v -> Permissions.allow(this, ASK_LOOK,
-          MainActivity.LOCAL_NETWORK)));
+      // Why first, as adding a server says it, on every tap (an earlier Not
+      // now doesn't silence a button the person chose); once refused for
+      // good, the button says Open Settings and opens App info.
+      Ui.addStart(box, Ui.flat(this, getString(Permissions.allowLabel(this, MainActivity.LOCAL_NETWORK, R.string.look_for_servers)), v -> {
+        if (Permissions.canAsk(this, MainActivity.LOCAL_NETWORK)) {
+          Permissions.explainThenAsk(this, MainActivity.LOCAL_NETWORK, PermissionWhy.For.ADDING, ASK_LOOK, () -> {});
+        } else {
+          Permissions.appInfo(this);
+        }
+      }));
       foundBox.addView(box);
       return;
     }
@@ -747,6 +776,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
     publicLine = null;
     form = null;
     settledKeys.clear();
+    keySeen = false;
   }
 
   private static final int ASK_LOOK = 2;
@@ -755,7 +785,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
     // A "Don't allow" in Android's dialog is the answer: nothing opens App
-    // info after it (Permissions.allow does that up front, only when Android
+    // info after it (the buttons do that up front, only when Android
     // no longer shows its dialog).
     if (requestCode == ASK_LOOK) {
       renderFound();
@@ -1072,7 +1102,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
     if (k.alt != null && (isNew || (Kinds.browser(k, server.params) && !Kinds.signsInAgain(k, server.params)))) {
       LinearLayout note = Ui.column(this);
       note.setBackground(Ui.rounded(this, R.color.accent_container, 16));
-      note.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 14));
+      note.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 16));
       TextView with = Ui.text(this, getString(R.string.alt_connect, k.alt.with), 16, 500);
       with.setTextColor(Ui.color(this, R.color.on_accent_container));
       note.addView(with);
@@ -1503,6 +1533,8 @@ public final class ServerActivity extends Activity implements Connection.Listene
           a.privatePem = k.optString("private");
           a.publicLine = k.optString("public");
           a.showKey(a.keyBox);
+          // A key is a way in: "Enter a password, or make a key" no longer applies.
+          if (a.inputs.get("pass") instanceof EditText) a.unmark((EditText) a.inputs.get("pass"));
         });
       } catch (Exception e) {
         Logs.w("can't make a key", e);
@@ -1581,6 +1613,8 @@ public final class ServerActivity extends Activity implements Connection.Listene
   private String addressNote;
   /** The port addressNote names, from when focus left the Server field. */
   private String addressNotePort;
+  /** Whether any attempt on this form was shown the server's key (IdentityState.afterSaveAnyway). */
+  private boolean keySeen;
   /** What the status line was given when focus last left the Server field. */
   private String leftSaid;
 
@@ -1624,9 +1658,9 @@ public final class ServerActivity extends Activity implements Connection.Listene
     if (a.problem != 0) {
       String hostLabel = getString(R.string.name);
       for (Kinds.Field f : kind.fields) if (f.key.equals("host")) hostLabel = f.label;
-      String problem = getString(a.problem, a.bad, a.problem == R.string.address_scheme ? kind.label : hostLabel);
+      String problem = getString(a.problem, Kinds.problemArgs(a, kind.label, hostLabel));
       if (leaving) {
-        formStatus.setText(problem);
+        markProblem(hostField, problem);
         leftSaid = problem;
         return false;
       }
@@ -1697,7 +1731,16 @@ public final class ServerActivity extends Activity implements Connection.Listene
       note = true;
     }
     if (said != null) {
-      formStatus.setText(said);
+      // A refusal is said right under its field, without taking focus (the
+      // status line can be out of sight on a laptop window or above a
+      // phone's keyboard), and only there, so it is read out once. A note,
+      // or a refusal with no field of its own, goes on the status line.
+      View refused = note || a.field == null ? null : inputs.get(a.field);
+      if (refused instanceof EditText && FormViews.problemLine((EditText) refused) != null) {
+        markProblem((EditText) refused, said);
+      } else {
+        formStatus.setText(said);
+      }
       urlSaid = said;
       urlSaidField = note ? key : a.field;
       urlSaidNote = note;
@@ -1707,6 +1750,10 @@ public final class ServerActivity extends Activity implements Connection.Listene
     // was put right, or the field a note is about was left again).
     if (urlSaidNote && !key.equals(urlSaidField)) return;
     if (urlSaid != null && urlSaid.contentEquals(formStatus.getText())) formStatus.setText("");
+    // A refusal put right from another field (a login taken out of User
+    // name) takes its field's mark with it.
+    View was = urlSaidNote || urlSaidField == null ? null : inputs.get(urlSaidField);
+    if (urlSaid != null && was instanceof EditText) unmark((EditText) was);
     urlSaid = null;
     urlSaidField = null;
     urlSaidNote = false;
@@ -1790,7 +1837,9 @@ public final class ServerActivity extends Activity implements Connection.Listene
           p.put("key_pem", privatePem);
           p.put("driveway_public", publicLine);
         }
-        if (!p.has("pass") && !p.has("key_pem")) throw new IllegalArgumentException(getString(R.string.needs_login));
+        // Refused on the Password field (red under it, read out, focus there); typing a password or
+        // making a key takes it away.
+        if (!p.has("pass") && !p.has("key_pem")) throw new Missing(getString(R.string.needs_login), inputs.get("pass"));
       }
       if (Kinds.main(kind.backend) == null) {
         // Settings that have no field on the form (the sign-in, which drive
@@ -1858,22 +1907,12 @@ public final class ServerActivity extends Activity implements Connection.Listene
     try {
       s = collect();
     } catch (IllegalArgumentException e) {
-      formStatus.setText(e.getMessage());
-      if (e instanceof Missing && ((Missing) e).field instanceof EditText) {
-        // The sentence is said once, on the status line below the fields
-        // (read out as it changes). The field is marked, says it in its
-        // state for a screen reader, and takes focus. No error popup: on a
-        // phone it would cover the next field with the same sentence.
-        EditText field = (EditText) ((Missing) e).field;
-        markProblem(field, e.getMessage());
-        field.requestFocus();
-      } else if (e instanceof Missing && ((Missing) e).field != null) {
-        ((Missing) e).field.requestFocus();
-      }
+      refuse(e);
       return;
     }
     // Empty, or which port is used now that the Server field had one.
     formStatus.setText(addressNote == null ? "" : addressNote);
+    if (run != null && run.fingerprint != null) keySeen = true;
     if (run != null) run.detach(this);
     run = new Connection(this, s, kind, isNew, save, signInAgain);
     signInAgain = false;
@@ -1885,24 +1924,134 @@ public final class ServerActivity extends Activity implements Connection.Listene
     updateMainButton();
   }
 
+  /**
+   * A refusal from collect(), on Connect, Save or Save anyway: under its field when it has one (the
+   * sentence said once, right under the field and read out as it appears, the field marked, saying
+   * it in its state for a screen reader, and taking focus; no error popup, which on a phone would
+   * cover the next field with the same sentence), else on the form's status line.
+   */
+  private void refuse(IllegalArgumentException e) {
+    if (e instanceof Missing && ((Missing) e).field instanceof EditText
+        && FormViews.problemLine((EditText) ((Missing) e).field) != null) {
+      EditText field = (EditText) ((Missing) e).field;
+      formStatus.setText("");
+      markProblem(field, e.getMessage(), true);
+      field.requestFocus();
+      return;
+    }
+    formStatus.setText(e.getMessage());
+    if (e instanceof Missing && ((Missing) e).field != null) {
+      ((Missing) e).field.requestFocus();
+    }
+  }
+
+  /** While a theme change puts marks back: markProblem doesn't scroll. */
+  private boolean restoringMarks;
+
   /** Fields marked by markProblem, each with the watcher that unmarks it. */
   private final java.util.Map<EditText, TextWatcher> marked = new java.util.HashMap<>();
 
-  /** Marks a field the status line says can't be used, until its text changes. */
+  /**
+   * Marks a field that can't be used, until its text changes: a red outline and the sentence on the
+   * line right under it. The field and its sentence are scrolled into view if they are out of
+   * sight, without moving focus. For a screen reader exactly one of the two carries the sentence,
+   * so it is read out once: the line (a polite live region, read out now) when focus is elsewhere,
+   * or the field's state (fieldSays) when the field is about to take focus or the form comes back
+   * after a theme change; the line is then left out for the screen reader and says nothing.
+   */
   private void markProblem(EditText field, String why) {
+    markProblem(field, why, false);
+  }
+
+  private void markProblem(EditText field, String why, boolean fieldSays) {
     field.setBackground(Ui.outlined(this, true));
-    field.setStateDescription(why);
+    field.setStateDescription(fieldSays ? why : null);
+    TextView line = FormViews.problemLine(field);
+    if (line != null) {
+      line.setImportantForAccessibility(fieldSays ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+      line.setAccessibilityLiveRegion(fieldSays ? View.ACCESSIBILITY_LIVE_REGION_NONE : View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      if (!why.contentEquals(line.getText())) line.setText(why);
+      line.setVisibility(View.VISIBLE);
+      if (!restoringMarks) reveal(field, line);
+    }
     if (marked.containsKey(field)) return;
-    TextWatcher w = new Watcher(() -> {
-      TextWatcher gone = marked.remove(field);
-      if (gone == null) return;
-      field.setBackground(Ui.outlined(this));
-      field.setStateDescription(null);
-      // Not while the field is calling its watchers.
-      field.post(() -> field.removeTextChangedListener(gone));
-    });
+    TextWatcher w = new Watcher(() -> unmark(field));
     marked.put(field, w);
     field.addTextChangedListener(w);
+  }
+
+  /**
+   * Scrolls the form so the field and its whole sentence (or the field alone, when line is null or
+   * hidden) are in the visible part, above the on-screen keyboard (the page is already padded for
+   * it), without moving focus. Measured just
+   * before the next frame is drawn, when the sentence has its lines (a rectangle taken earlier
+   * can be a line or two short), and again if the visible height changes soon after, as when the
+   * keyboard comes up or goes.
+   */
+  private void reveal(EditText field, TextView line) {
+    android.widget.ScrollView sv = page.scroll;
+    Runnable show = () -> {
+      if (!field.isAttachedToWindow() || sv.getChildCount() == 0) return;
+      View bottom = line == null || line.getVisibility() != View.VISIBLE ? field : line;
+      android.graphics.Rect f = new android.graphics.Rect(0, 0, field.getWidth(), field.getHeight());
+      sv.offsetDescendantRectToMyCoords(field, f);
+      android.graphics.Rect l = new android.graphics.Rect(0, 0, bottom.getWidth(), bottom.getHeight());
+      sv.offsetDescendantRectToMyCoords(bottom, l);
+      int visible = sv.getHeight() - sv.getPaddingTop() - sv.getPaddingBottom();
+      int max = Math.max(0, sv.getChildAt(0).getHeight() - visible);
+      int y = Reveal.scrollFor(sv.getScrollY(), visible, max, f.top, l.bottom, Ui.dp(this, Reveal.MARGIN_DP));
+      if (y != sv.getScrollY()) sv.smoothScrollTo(0, y);
+    };
+    sv.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+      @Override
+      public boolean onPreDraw() {
+        sv.getViewTreeObserver().removeOnPreDrawListener(this);
+        show.run();
+        return true;
+      }
+    });
+    View.OnLayoutChangeListener resized = (v, l, t, r, b, ol, ot, or, ob) -> {
+      if (b - t != ob - ot) sv.post(show);
+    };
+    sv.addOnLayoutChangeListener(resized);
+    sv.postDelayed(() -> sv.removeOnLayoutChangeListener(resized), 1500);
+  }
+
+  /**
+   * A bar row's last button at the end on a phone when it holds exactly two (HomeLayout.endsApart,
+   * the home screen's rule): decided from the window now, then from the column's real width.
+   */
+  private void endsApartOnPhone(Layouts.Flow row) {
+    float density = getResources().getDisplayMetrics().density, text = getResources().getConfiguration().fontScale;
+    android.graphics.Rect win = getWindowManager().getCurrentWindowMetrics().getBounds();
+    row.setLastAtEnd(HomeLayout.endsApart(HomeLayout.pinnedAt(Math.round(win.width() / density), text), row.getChildCount()));
+    row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+      View col = page.col;
+      boolean apart = HomeLayout.endsApart(HomeLayout.pinned(col.getWidth() - col.getPaddingLeft() - col.getPaddingRight(), density, text),
+          row.getChildCount());
+      if (r - l != or - ol) v.post(() -> row.setLastAtEnd(apart));
+    });
+  }
+
+  /** Whether v is on this screen's scrolling page (not in a dialog). */
+  private boolean inPage(View v) {
+    for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == page.scroll) return true;
+    return false;
+  }
+
+  /** Takes markProblem's mark off a field, if it has one. */
+  private void unmark(EditText field) {
+    TextWatcher gone = marked.remove(field);
+    if (gone == null) return;
+    field.setBackground(Ui.outlined(this));
+    field.setStateDescription(null);
+    TextView line = FormViews.problemLine(field);
+    if (line != null) {
+      line.setText("");
+      line.setVisibility(View.GONE);
+    }
+    // Not while the field is calling its watchers.
+    field.post(() -> field.removeTextChangedListener(gone));
   }
 
   /** Try again: the same request from the form as it is now. */
@@ -1986,7 +2135,10 @@ public final class ServerActivity extends Activity implements Connection.Listene
             && !SetupChecklist.tokenless(run)) {
           b.add(Ui.flat(this, getString(R.string.save_anyway), v -> saveAnyway()));
         }
-        page.bar.addView(Ui.actions(this, b.toArray(new View[0])), Ui.weight());
+        Layouts.Flow row = Ui.actions(this, b.toArray(new View[0]));
+        // On a phone, two buttons sit at the bar's two ends, as on the home screen.
+        endsApartOnPhone(row);
+        page.bar.addView(row, Ui.weight());
       }
     }
     // A question for the person takes the keyboard to its safe answer once.
@@ -2077,7 +2229,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
       s = collect();
     } catch (IllegalArgumentException e) {
       if (isNew) showForm(kind);
-      formStatus.setText(e.getMessage());
+      refuse(e);
       return;
     }
     try {
@@ -2087,7 +2239,13 @@ public final class ServerActivity extends Activity implements Connection.Listene
         JSONObject now = new JSONObject(Engine.configValues(s.id));
         if (now.has("token")) s.params.put("token", now.get("token"));
       }
+      String before = Problems.of(this, s.id);
       Servers.get(this).save(s);
+      // Saved without its identity checked: "hasn't connected yet" only when no key was ever
+      // shown for this server (any attempt on this form, or Files before); else Check identity.
+      String noted = Problems.of(this, s.id);
+      String now = IdentityState.afterSaveAnyway(noted, before, keySeen || run.fingerprint != null);
+      if (now != null && !now.equals(noted)) Problems.note(this, s.id, now);
       saved = true;
       MainActivity.parkedId = s.id;
       MainActivity.parkedAt = android.os.SystemClock.elapsedRealtime();

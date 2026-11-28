@@ -192,6 +192,30 @@ public final class StringStyleTest {
     check(stale.isEmpty(), "no allowlist entry outlives the string that needed it " + stale);
   }
 
+  /**
+   * The word for editing a saved server is "Edit" in every Merriment Labs app: the card's button,
+   * its menu item, the form's title, and every sentence that sends the person to them. Checked
+   * by name and by the phrase that points at the button, so other uses of "change" stay free.
+   */
+  private static void editingASavedServerSaysEdit(List<Entry> all) {
+    Map<String, String> byName = new java.util.HashMap<>();
+    for (Entry e : all) byName.put(e.name, e.text);
+    check("Edit".equals(byName.get("edit")), "the card's button and menu item say Edit: " + byName.get("edit"));
+    check("Edit server".equals(byName.get("edit_server")), "the form's title says Edit server: " + byName.get("edit_server"));
+    check("Edit %1$s".equals(byName.get("edit_named")), "the button's screen-reader label says Edit: " + byName.get("edit_named"));
+    List<String> old = new ArrayList<>();
+    for (Entry e : all) {
+      if (e.text.matches("(?s).*\\b[Cc]hoose Change\\b.*")) old.add(e.name);
+    }
+    check(old.isEmpty(), "no sentence sends the person to Change instead of Edit " + old);
+    // Once a permission was refused for good, its button opens Android's Settings app, and says so
+    // with the app's name, capital S.
+    check("Open Settings".equals(byName.get("open_settings")), "the button for a permission refused for good says Open Settings: " + byName.get("open_settings"));
+    // About rows that leave the app, read out in the words every Merriment Labs app uses (rule 13).
+    check("%1$s, %2$s, opens in browser".equals(byName.get("about_row_browser")) && "%1$s, %2$s, opens email".equals(byName.get("about_row_email")),
+        "About rows that leave the app: \"<title>, <subtitle>, opens in browser\" and \"..., opens email\"");
+  }
+
   private static void everyAllowlistEntryNamesAStringAndSaysWhy(List<Entry> all) {
     Set<String> names = new HashSet<>();
     for (Entry e : all) names.add(e.name);
@@ -272,6 +296,7 @@ public final class StringStyleTest {
     List<Entry> all = entries(strings);
     everyStringFollowsTheWordingRules(all);
     everyAllowlistEntryNamesAStringAndSaysWhy(all);
+    editingASavedServerSaysEdit(all);
     theRulesCatchWhatTheyShould();
     theRulesLeaveGoodTextAlone();
     decodingUndoesAndroidEscapes();

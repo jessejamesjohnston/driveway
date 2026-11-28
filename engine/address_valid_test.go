@@ -15,6 +15,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/rclone/rclone/fs"
 )
 
 type validRow struct {
@@ -101,11 +106,10 @@ func validRows() []validRow {
 		"https://nas.local:5006/\u306a\u305c\uff1f/\u7b2c\uff031/\u4e0a\uff0f\u4e0b/",
 		"https://nas.local/dav/\u4f1a\u8bae%EF%BC%9A2024/",
 	)
-	// The same folders with an @ in the address are refused: a password
-	// needs an @ after it, so there the look-alikes could end one. The way
-	// out is the folder that holds that folder as the address, or the user
-	// name and password in their own settings.
-	add("webdav", "url", reasonLookalike,
+	// The same folders with an @ in the address are accepted: after the
+	// server part a look-alike moves nothing (a login before the host still
+	// ends at the ASCII @, and is moved to its own settings).
+	add("webdav", "url", "",
 		"https://alice:pw@nas:5006/dav/\u4f1a\u8bae\uff1a2024/",
 		"https://nas.local/dav/team@home/\u306a\u305c\uff1f/",
 	)
@@ -244,12 +248,27 @@ func TestValidAddresses(t *testing.T) {
 				t.Errorf("%U in the authority %q: got %q, want lookalike", r, v, a.reason)
 			}
 		}
-		if a := readAddress("https://nas.local/a"+string(r)+"b/", "url"); a.reason != "" {
-			t.Errorf("%U in a folder: got %q, want accepted", r, a.reason)
+		for _, v := range []string{"https://nas.local/a" + string(r) + "b/", "https://nas.local/a" + string(r) + "b/c@d/",
+			"https://alice:pw@nas/a" + string(r) + "b/", "https://nas.local/files/alice@example.com/a" + string(r) + "b/"} {
+			if a := readAddress(v, "url"); a.reason != "" {
+				t.Errorf("%U in a folder %q: got %q, want accepted", r, v, a.reason)
+			}
 		}
-		for _, v := range []string{"https://nas.local/a" + string(r) + "b/c@d/", "https://alice:pw@nas/a" + string(r) + "b/"} {
+	}
+	// Characters that only look like a colon or a slash and are letters
+	// or symbols in ordinary use (the Lisu letter tone mya jeu, the runic
+	// multiple punctuation, the box-drawing diagonal): refused in the server
+	// part only, and accepted anywhere in a path, with or without an @.
+	for _, r := range "\ua4fd\u16ec\u2571" {
+		for _, v := range []string{"https://nas" + string(r) + "local/dav", "https://alice" + string(r) + "pw@nas/", "nas" + string(r) + "local"} {
 			if a := readAddress(v, "url"); a.reason != reasonLookalike {
-				t.Errorf("%U in a folder with an @ %q: got %q, want lookalike", r, v, a.reason)
+				t.Errorf("%U in the authority %q: got %q, want lookalike", r, v, a.reason)
+			}
+		}
+		for _, v := range []string{"https://nas.local/a" + string(r) + "b/", "https://nas.local/a" + string(r) + "b/c@d/",
+			"https://alice:pw@nas/a" + string(r) + "b/", "https://nas.local/files/alice@example.com/a" + string(r) + "b/"} {
+			if a := readAddress(v, "url"); a.reason != "" {
+				t.Errorf("%U in a folder %q: got %q, want accepted", r, v, a.reason)
 			}
 		}
 	}
@@ -315,4 +334,149 @@ func TestPercent40OnServer(t *testing.T) {
 	if !strings.Contains(got, "marker.txt") {
 		t.Fatalf("the %%40 address lists %s, not the folder's file", got)
 	}
+}
+
+// TestServerPartOnlyLookalikes: every look-alike of : / ? # (generated:
+// separatorLookalikes), which the rule refuses in the server part only, is
+// refused there in every address setting, and accepted inside a path in every one of them, with
+// and without an @ in the path and with and without a login before the
+// host: a folder may be named with any of them.
+func TestServerPartOnlyLookalikes(t *testing.T) {
+	setup()
+	chars := separatorLookalikes()
+	if len(chars) < 20 {
+		t.Fatalf("only %d look-alikes of : / ? # generated", len(chars))
+	}
+	settings := genSettings(t)
+	refusedN, acceptedN := 0, 0
+	for _, r := range chars {
+		c := string(r)
+		for _, s := range settings {
+			if s.hostOnly {
+				for _, v := range []string{"nas" + c + "local", "alice" + c + "2024"} {
+					if a := readAddress(v, s.name); a.reason != reasonLookalike {
+						t.Errorf("%U in %s %q: got %q, want lookalike", r, s, v, a.reason)
+					}
+					refusedN++
+				}
+				continue
+			}
+			for _, v := range []string{"https://nas" + c + "local/dav/", "https://alice" + c + "2024/pw@nas.example/"} {
+				if a := readAddress(v, s.name); a.reason != reasonLookalike {
+					t.Errorf("%U in the server part of %s %q: got %q, want lookalike", r, s, v, a.reason)
+				}
+				refusedN++
+			}
+			for _, folder := range []string{"a" + c + "b", c, "x " + c + " y", "名" + c + "前"} {
+				for _, v := range []string{
+					"https://nas.example/dav/" + folder + "/",
+					"https://nas.example/files/alice@example.com/" + folder + "/",
+					"https://nas.example/" + folder + "/c@d/",
+					"https://alice:pw@nas.example/" + folder + "/",
+				} {
+					if a := readAddress(v, s.name); a.reason == reasonLookalike {
+						t.Errorf("%U in a folder of %s %q: refused as a look-alike", r, s, v)
+					}
+					acceptedN++
+				}
+			}
+		}
+	}
+	t.Logf("%d characters: %d server-part values refused, %d folder values not refused as look-alikes", len(chars), refusedN, acceptedN)
+}
+
+// separatorLookalikes: every character that looks like : / ? or # and not
+// @, generated from Unicode (each whose NFKC form differs from it and holds
+// one of them) and from the rule's own list of those NFKC leaves alone.
+func separatorLookalikes() []rune {
+	var out []rune
+	for r := rune(0x80); r <= unicode.MaxRune; r++ {
+		if r >= 0xd800 && r <= 0xdfff {
+			continue
+		}
+		n := norm.NFKC.String(string(r))
+		if n != string(r) && strings.ContainsAny(n, ":/?#") && !strings.Contains(n, "@") {
+			out = append(out, r)
+		}
+	}
+	for r, shape := range shapeLookalikes {
+		if strings.ContainsAny(shape, ":/?#") {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// TestLoginInFirstFolder: a login typed after a separator, where the server
+// part ends before it (https://CORP/alice:pw@nas/), is refused in every
+// address setting: generated from user names, every colon and colon
+// look-alike, passwords (one with a / that runs past the first folder),
+// the separators / ? #, hosts, with and without https://. The other way:
+// folder names in many scripts with a colon and no @ after it, with an @
+// and no colon, or with both deeper than the first folder, are not read as
+// a login, and are accepted as a WebDAV address.
+func TestLoginInFirstFolder(t *testing.T) {
+	setup()
+	colons := []rune{':'}
+	for _, r := range separatorLookalikes() {
+		if shape := shapeLookalikes[r]; shape == ":" || strings.Contains(norm.NFKC.String(string(r)), ":") {
+			colons = append(colons, r)
+		}
+	}
+	settings := genSettings(t)
+	refused, values := 0, 0
+	for _, colon := range colons {
+		for _, user := range []string{"alice", "j.smith", "CORP\\bob"} {
+			passes := []string{"QZQpw7", "2024"}
+			if colon == ':' {
+				// A password with a / runs past the first folder; after a
+				// look-alike colon the @ must be in the first folder.
+				passes = append(passes, "p/QZQ8")
+			}
+			for _, pass := range passes {
+				for _, sep := range []string{"/", "?", "#"} {
+					for _, host := range []string{"CORP", "nas.local", "192.0.2.10"} {
+						for _, scheme := range []string{"https://", ""} {
+							v := scheme + host + sep + user + string(colon) + pass + "@nas.example/dav"
+							if !loginInPath(v) {
+								t.Errorf("%q: not read as a login typed after %q", v, sep)
+							}
+							values++
+							for _, s := range settings {
+								if s.hostOnly {
+									continue
+								}
+								m := map[string]any{s.name: v}
+								if checkSettings(s.ri, m).Reason == "" {
+									t.Errorf("%s %q: accepted, the login would be kept in the address", s, v)
+								}
+								refused++
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	accepted := 0
+	for _, folder := range []string{
+		"notes:2024", "会议：2024", "16:9", "時間:10:30", "Ավարտ։", "סוף׃", "ratio 16∶9", "Ꮳ:Ꮧ",
+		"alice@example.com", "team@home", "写真@2024", "사진@여행", "Фото@дача",
+		"dav/notes:2024@home", "remote.php/dav/files/alice@example.com/会议：2024", "a/b:c@d", "x/写真：2024@家",
+		"写真：2024/alice@example.com", "Ավարտ։/c@d", "16∶9/team@home", "ꓡꓲ ꓟꓲꓽ/a@b",
+	} {
+		for _, host := range []string{"nas.example", "nas.example:5006", "192.0.2.10"} {
+			v := "https://" + host + "/" + folder + "/"
+			if loginInPath(v) {
+				t.Errorf("%q: read as a login", v)
+			}
+			ri, _ := fs.Find("webdav")
+			m := map[string]any{"url": v}
+			if r := checkSettings(ri, m).Reason; r != "" && !(strings.Contains(host, ":") && strings.Contains(folder, "@")) {
+				t.Errorf("webdav.url %q: refused (%s)", v, r)
+			}
+			accepted++
+		}
+	}
+	t.Logf("%d logins typed after a separator, refused in %d setting values; %d folder addresses not read as a login", values, refused, accepted)
 }

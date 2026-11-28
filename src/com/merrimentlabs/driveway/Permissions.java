@@ -24,12 +24,71 @@ import java.util.List;
 final class Permissions {
   private Permissions() {}
 
+  /** Android 17's local network permission, shown as Nearby devices. */
+  static final String LOCAL_NETWORK = PermissionWhy.LOCAL_NETWORK;
+  static final String NOTIFICATIONS = PermissionWhy.NOTIFICATIONS;
+
+  /**
+   * Says why first, then asks, for one permission p: a dialog with PermissionWhy's sentence and the
+   * house action row (Not now, then Continue, end-aligned). Android's dialog opens only from
+   * Continue (its answer to onRequestPermissionsResult with requestCode); Not now runs notNow and
+   * is remembered for p and what (putOff), so an automatic ask for the same reason skips it
+   * (Settings keeps an Allow for it).
+   */
+  static void explainThenAsk(Activity a, String p, PermissionWhy.For what, int requestCode, Runnable notNow) {
+    android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+    android.widget.LinearLayout box = Ui.column(a);
+    box.setPadding(Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 16));
+    android.widget.TextView why = Ui.text(a, a.getString(PermissionWhy.why(p, what)), 16, 400);
+    box.addView(why);
+    android.widget.LinearLayout row = Ui.row(a);
+    row.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+    row.setPadding(0, Ui.dp(a, 16), 0, 0);
+    android.widget.Button later = Ui.flat(a, a.getString(R.string.not_now), v -> {
+      putOffNotes(a).edit().putBoolean(PermissionWhy.putOffKey(p, what), true).apply();
+      dialog[0].dismiss();
+      notNow.run();
+    });
+    android.widget.Button go = Ui.button(a, a.getString(R.string.continue_), v -> {
+      dialog[0].dismiss();
+      request(a, new String[] {p}, requestCode);
+    });
+    row.addView(later);
+    android.widget.LinearLayout.LayoutParams gap = new android.widget.LinearLayout.LayoutParams(
+        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+    gap.setMarginStart(Ui.dp(a, 8));
+    row.addView(go, gap);
+    box.addView(row);
+    dialog[0] = new android.app.AlertDialog.Builder(a).setView(box).setCancelable(false).show();
+    // For keyboard users, Enter continues.
+    go.post(go::requestFocus);
+  }
+
+  private static SharedPreferences putOffNotes(Context c) {
+    return c.getSharedPreferences("permissions_put_off", Context.MODE_PRIVATE);
+  }
+
+  /** Whether the person chose Not now for p, for this reason, before (explainThenAsk). */
+  static boolean putOff(Context c, String p, PermissionWhy.For what) {
+    return putOffNotes(c).getBoolean(PermissionWhy.putOffKey(p, what), false);
+  }
+
+  /** Whether Driveway may reach servers on the local network (Android before 17 has no such permission). */
+  static boolean hasLocalNetwork(Context c) {
+    try {
+      c.getPackageManager().getPermissionInfo(LOCAL_NETWORK, 0);
+    } catch (PackageManager.NameNotFoundException e) {
+      return true;
+    }
+    return c.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+  }
+
   private static SharedPreferences asked(Context c) {
     return c.getSharedPreferences("permissions_asked", Context.MODE_PRIVATE);
   }
 
   static boolean granted(Context c, String p) {
-    if (MainActivity.LOCAL_NETWORK.equals(p)) return MainActivity.hasLocalNetwork(c);
+    if (LOCAL_NETWORK.equals(p)) return hasLocalNetwork(c);
     return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
   }
 
@@ -64,6 +123,14 @@ final class Permissions {
     } else {
       appInfo(a);
     }
+  }
+
+  /**
+   * The label of an Allow button for p: allowRes while Android still shows its dialog, exactly
+   * "Open Settings" once p was refused for good (the button then opens App info, allow()).
+   */
+  static int allowLabel(Activity a, String p, int allowRes) {
+    return canAsk(a, p) ? allowRes : R.string.open_settings;
   }
 
   static void appInfo(Activity a) {

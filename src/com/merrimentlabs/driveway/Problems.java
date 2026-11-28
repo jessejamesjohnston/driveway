@@ -26,14 +26,16 @@ final class Problems {
   private Problems() {}
 
   static final String SIGN_IN = "signin";
-  static final String IDENTITY = "identity";
-  /** An SFTP server saved without its identity checked (Save anyway while it was off). */
-  static final String UNCONFIRMED = "unconfirmed";
+  static final String IDENTITY = IdentityState.IDENTITY;
+  /** An SFTP server whose key was shown and isn't trusted yet (IdentityState). */
+  static final String UNCONFIRMED = IdentityState.UNCONFIRMED;
+  /** An SFTP server saved without ever reaching it: no key shown yet (IdentityState). */
+  static final String NOT_CONNECTED = IdentityState.NOT_CONNECTED;
   /**
    * Settings the engine refused (an address it can't use), noted as
    * "settings:" and the setting's key ("settings:url"), or "settings:" alone
    * when it didn't name one: Files gets the same refusal until the server is
-   * saved again with Change.
+   * saved again with Edit.
    */
   static final String SETTINGS = "settings:";
 

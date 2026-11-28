@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -120,24 +121,85 @@ func (f *Fs) lock(ctx context.Context, limit time.Duration) (time.Duration, erro
 
 func (f *Fs) unlock() { <-f.mu }
 
+// clientReplyPanic says whether r, being recovered, is the NFS client's own
+// panic on a reply it can't read: a string, raised directly by
+// rpc.(*Client).Call in go-nfs-client. It must be called from the deferred
+// function that recovered r, while the panicking frames are still on the
+// stack.
+func clientReplyPanic(r any) bool {
+	if _, ok := r.(string); !ok {
+		return false
+	}
+	pcs := make([]uintptr, 32)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
+	for afterPanic := false; ; {
+		fr, more := frames.Next()
+		if afterPanic {
+			return fr.Function == "github.com/willscott/go-nfs-client/nfs/rpc.(*Client).Call"
+		}
+		afterPanic = fr.Function == "runtime.gopanic"
+		if !more {
+			return false
+		}
+	}
+}
+
+// errUnreadable is a call whose reply the NFS client could not read.
+var errUnreadable = errors.New("the NFS server sent a reply that can't be read")
+
+// dropConnection closes the current connection and moves the next call to a
+// new one (after a reply the NFS client could not read). Caller holds the
+// lock, and no request is running on the connection.
+func (f *Fs) dropConnection() {
+	f.connMu.Lock()
+	f.epoch++
+	mount, target := f.mount, f.target
+	f.mount, f.target = nil, nil
+	f.connMu.Unlock()
+	if target != nil {
+		target.Close()
+	}
+	if mount != nil {
+		mount.Close()
+	}
+}
+
 // boundedWithin runs fn, giving up after limit. The stuck request can't be
 // interrupted (the NFS client crashes if its connection is closed while a
 // request waits), so its connection is set aside, closed when the request
 // ends by itself, and the next call connects afresh. Caller holds the lock.
+//
+// The one recover in the engine's calls, and the rule for it: only the NFS
+// client's own deliberate panics on a reply it can't read are recovered. The
+// client (go-nfs-client) panics with a string, from rpc.(*Client).Call, when
+// it can't decode a reply's header (three panic(err.Error()) on a reply cut
+// short, and panic("unreachable") on a denied one): bytes from the network
+// that Driveway can't check before the client reads them, so without the
+// recover any NFS server could end the app. Every other panic is raised
+// again and ends the app as it would anywhere else: a runtime error (a nil
+// dereference, an index out of range), wherever it happens, and any panic
+// from Driveway's own code, which the engine never recovers. A recovered
+// call leaves nothing in an unknown state: the connection the reply came on
+// is dropped and closed (as for a call given up on), so the next call
+// connects afresh, and the panic's value is neither logged nor returned.
 func (f *Fs) boundedWithin(limit time.Duration, fn func() error) error {
 	done := make(chan error, 1)
 	go func() {
-		// The NFS client panics on some replies it can't read (a denied
-		// call, one cut short): fail the call, not the whole app.
 		defer func() {
 			if r := recover(); r != nil {
-				done <- fmt.Errorf("the NFS server sent a reply that can't be read (%v)", r)
+				if !clientReplyPanic(r) {
+					panic(r)
+				}
+				done <- errUnreadable
 			}
 		}()
 		done <- fn()
 	}()
 	select {
 	case err := <-done:
+		if errors.Is(err, errUnreadable) {
+			f.dropConnection()
+		}
 		return err
 	case <-time.After(limit):
 	}

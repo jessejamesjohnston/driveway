@@ -73,6 +73,10 @@ public final class ErrorsTest {
     try {
       userTextNeverCarriesRawDetail();
       noScreenTextFromAnExceptionsMessage();
+      refusedSettings();
+      signInEndedOnACard();
+      nearbyOnlyWhenItStandsInTheWay();
+      classificationNeverThrows();
     } catch (Exception e) {
       e.printStackTrace();
       check(false, "the user-text checks ran");
@@ -101,6 +105,142 @@ public final class ErrorsTest {
     s.backend = backend;
     s.params = new org.json.JSONObject(params);
     return s;
+  }
+
+  /** The sentence (its string id) for a network failure of a server with these settings. */
+  private static int network(String params, String detail, boolean nearby) throws Exception {
+    return Errors.message(server("sftp", params), err("[network] " + detail), true, () -> nearby, "The server").res;
+  }
+
+  private static int networkAt(String key, String address, String detail, boolean nearby) throws Exception {
+    org.json.JSONObject p = new org.json.JSONObject();
+    p.put(key, address);
+    return network(p.toString(), detail, nearby);
+  }
+
+  /**
+   * The Nearby devices sentence, with that permission off, exactly when it stands in the way: the
+   * address typed (each range, each way of writing it) or the one reached is on the local network,
+   * or Android refused the connection. Never for loopback (the device itself), for a resolver on
+   * the local network (port 53 needs no permission), or for an address outside those ranges. The
+   * fixtures are real private-range addresses (the export manifest waives them here, with why).
+   */
+  private static void nearbyOnlyWhenItStandsInTheWay() throws Exception {
+    int nearby = R.string.err_local_network, cant = R.string.err_network_form, noHost = R.string.err_no_host_form;
+    String publicDial = "dial tcp 203.0.113.9:22: i/o timeout"; // only the typed address can decide
+    String[][] local = {
+        {"host", "10.1.2.3"}, {"host", "10.255.255.254"}, {"host", "192.168.1.20"}, {"host", "172.16.0.5"},
+        {"host", "172.31.255.1"}, {"host", "169.254.10.20"}, {"host", "nas.local"}, {"host", "nas.local."},
+        {"host", "NAS.Local"}, {"host", "fe80::1"}, {"host", "febf::1"}, {"host", "fe80::1%wlan0"}, {"host", "fc00::1"},
+        {"host", "fd12:3456::1"}, {"host", "::ffff:192.168.1.5"}, {"host", "::ffff:192.168.1.5%eth0"}, {"host", "[fd00::5]:2222"},
+        {"url", "https://alice@192.168.1.20:8443/dav"}, {"url", "http://[fe80::1]/remote.php/dav"},
+        {"url", "https://nas.local/dav"}, {"endpoint", "http://10.0.0.7:9000"}, {"server", "192.168.1.20"},
+    };
+    for (String[] c : local) {
+      check(networkAt(c[0], c[1], publicDial, false) == nearby, "typed local address " + c[0] + "=" + c[1] + ", Nearby off: the permission");
+      check(networkAt(c[0], c[1], publicDial, true) == cant, "typed local address " + c[0] + "=" + c[1] + ", Nearby on: can't reach");
+    }
+    String[] notLocal = {"203.0.113.9", "172.15.255.1", "172.32.0.1", "11.0.0.1", "192.169.1.1", "fc::1", "fd::1", "fec0::1",
+        "fe7f::1", "2001:db8::1", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1", "localhost", "nas.example", "local", "nas.localhost",
+        "4294967296.0.0.1", "999.168.1.1", "10.300.1.1", "192.168.1.256", "192.168.1", ".local", "https://", ""};
+    for (String h : notLocal) {
+      check(networkAt("host", h, publicDial, false) == cant, "typed " + h + ", Nearby off: not the permission");
+    }
+    // Reached: the address the engine dialed decides, the resolver's address never does.
+    check(network("{\"host\":\"nas.home.arpa\"}", "dial tcp 192.168.4.20:22: connect: network is unreachable", false) == nearby,
+        "a name that leads to a local address, Nearby off: the permission");
+    check(network("{\"host\":\"nas.home.arpa\"}", "dial tcp [fd00::4]:22: i/o timeout", false) == nearby,
+        "a name that leads to a local IPv6 address, Nearby off: the permission");
+    check(network("{\"host\":\"nas.example\"}", "dial tcp: lookup nas.example on 192.168.1.1:53: dial udp 192.168.1.1:53: i/o timeout", false) == cant,
+        "only the resolver is local (port 53 needs no permission): not the permission (S4)");
+    check(network("{\"host\":\"nas.example\"}", "dial tcp: lookup nas.example on 192.168.1.1:53: no such host", false) == noHost,
+        "a name with no address, a local resolver, Nearby off: no address known");
+    check(network("{\"host\":\"127.0.0.1\"}", "dial tcp 127.0.0.1:22: connect: connection refused", false) == cant,
+        "a server on this device (loopback) that's off, Nearby off: not the permission (S4)");
+    check(network("{\"host\":\"files.example.com\"}", "dial udp 203.0.113.9:2049: sendto: permission denied", false) == nearby,
+        "Android refusing the connection (permission denied), Nearby off: the permission");
+    // B1: a dotted name with a long number is a name, never a crash.
+    check(networkAt("host", "4294967296.0.0.1", "dial tcp: lookup 4294967296.0.0.1: no such host", false) == noHost,
+        "typed 4294967296.0.0.1, Nearby off: no address known, no crash (B1)");
+    check(networkAt("host", "99999999999.1.1.1", "dial tcp [99999999999.1.1.1]:22: i/o timeout", false) == cant,
+        "an engine error with a long number in brackets, Nearby off: no crash (B1)");
+    check(network("{\"url\":\"https://dav.example.com\"}", "Get \"http://4294967296.0.0.1/dav/\": dial tcp: lookup 4294967296.0.0.1: no such host",
+        false) == noHost, "a server's redirect to 4294967296.0.0.1, Nearby off: no crash (B1)");
+    // P1: a long run of unclosed brackets is read in linear time.
+    StringBuilder big = new StringBuilder();
+    for (int i = 0; i < 20000; i++) big.append("dial tcp [");
+    long t0 = System.nanoTime();
+    network("{\"host\":\"nas.example\"}", big.toString(), false);
+    check(System.nanoTime() - t0 < 2_000_000_000L, "200 kB of unclosed brackets is classified quickly (P1)");
+  }
+
+  /**
+   * No string, typed or from the engine or a server, makes the classification throw: it runs on
+   * threads with no handler (a connection, a Files listing, an upload), where a throw ends the app.
+   * Generated hostile strings in every place a string goes in, both permission states, both places
+   * shown; and the last-resort answer when something underneath fails anyway.
+   */
+  private static void classificationNeverThrows() throws Exception {
+    java.util.Random r = new java.util.Random(31);
+    String alphabet = "0123456789.:[]%@/\\?#abcdefxyzLOCAL-_ \t\n\u0661\uff0e\uff1a";
+    String[] prefixes = {"", "dial tcp ", "dial udp6 ", "lookup ", "dial tcp: lookup ", "Get \"http://", "[", "dial tcp ["};
+    String[] keys = {"host", "url", "endpoint", "server", "hostname"};
+    int cases = 0, thrown = 0;
+    String example = null;
+    for (int i = 0; i < 30000; i++) {
+      StringBuilder b = new StringBuilder();
+      int n = r.nextInt(i % 10 == 0 ? 400 : 40);
+      for (int j = 0; j < n; j++) b.append(r.nextInt(5) == 0 ? String.valueOf(r.nextInt(Integer.MAX_VALUE)) : String.valueOf(alphabet.charAt(r.nextInt(alphabet.length()))));
+      String typed = b.toString(), detail = prefixes[r.nextInt(prefixes.length)] + typed;
+      org.json.JSONObject p = new org.json.JSONObject();
+      p.put(keys[r.nextInt(keys.length)], typed);
+      Servers.Server s = server(r.nextBoolean() ? "sftp" : "webdav", p.toString());
+      try {
+        Errors.message(s, err("[network] " + detail), r.nextBoolean(), r::nextBoolean, "The server");
+        Errors.message(s, err(detail), r.nextBoolean(), r::nextBoolean, "The server");
+      } catch (RuntimeException e) {
+        thrown++;
+        if (example == null) example = typed + " -> " + e;
+      }
+      cases++;
+    }
+    check(thrown == 0, "no hostile string makes the classification throw (" + cases + " generated" + (example == null ? ")" : "; first: " + example + ")"));
+    // Something underneath failing anyway: the "anything else" sentence, never a throw.
+    Servers.Server broken = new Servers.Server();
+    broken.label = "Family photos";
+    broken.backend = null;
+    broken.params = null;
+    for (boolean onForm : new boolean[] {false, true}) {
+      int res = -1;
+      try {
+        res = Errors.message(broken, err("[network] dial tcp 192.168.1.20:22: i/o timeout"), onForm, () -> { throw new IllegalStateException("x"); }, "The server").res;
+      } catch (RuntimeException e) {
+        res = -2;
+      }
+      check(res == (onForm ? R.string.err_other_form : R.string.err_other), "a failure inside the classification gives the anything-else sentence" + (onForm ? " on the form" : ""));
+    }
+  }
+
+  /** refusedSetting(): which setting a refusal names, "" for none, null for anything else. */
+  private static void refusedSettings() {
+    check("url".equals(Errors.refusedSetting(err("[badsettings] bad settings: the address in url can't be used (unreadable)"))),
+        "refusedSetting: the setting an address refusal names");
+    check("".equals(Errors.refusedSetting(err("[badsettings] bad settings: secret is empty"))),
+        "refusedSetting: a settings refusal that names no address");
+    check(Errors.refusedSetting(err("[network] dial tcp: refused")) == null, "refusedSetting: not a settings refusal");
+  }
+
+  /** A sign-in that ended on a server that signed in through the browser, on its card: what can bring it back. */
+  private static void signInEndedOnACard() throws Exception {
+    Throwable auth = err("[auth] token expired");
+    String[][] cases = {
+        {"dropbox", "{\"token\":\"{}\",\"client_id\":\"x\"}", "err_signin_again", "Driveway's own sign-in: Sign in again"},
+        {"pcloud", "{\"token\":\"{}\"}", "err_signin_none", "a service with no other way in: nothing on the form brings it back"},
+    };
+    for (String[] c : cases) {
+      Errors.Message m = Errors.message(server(c[0], c[1]), auth, false, () -> true, "The server");
+      check(m.res == R.string.class.getField(c[2]).getInt(null), c[0] + ": " + c[3] + " (got " + m.res + ")");
+    }
   }
 
   private static void userTextNeverCarriesRawDetail() throws Exception {
@@ -161,8 +301,29 @@ public final class ErrorsTest {
       m = Errors.message(sftp, err("[network] dial tcp: lookup nohost.invalid: no such host"), onForm, () -> true, "The server");
       check(m.res == (onForm ? R.string.err_no_host_form : R.string.err_no_host) && text.get(m.res).contains("spelling"),
           "a name that doesn't look up" + where + ": the next step is its spelling");
-      m = Errors.message(sftp, err("[network] dial tcp: lookup nohost.invalid: no such host"), onForm, () -> false, "The server");
-      check(m.res == R.string.err_local_network, "without Nearby devices" + where + ": that comes first");
+      // A name with no address says so, whatever the permission: Nearby devices is named only when
+      // it is what stands in the way (a .local name, an address on the local network, or Android
+      // refusing the connection), never for a name that doesn't exist (nas.example, found on a phone).
+      Servers.Server made = server("sftp", "{\"host\":\"nas.example\"}");
+      for (boolean local : new boolean[] {true, false}) {
+        m = Errors.message(made, err("[network] dial tcp: lookup nas.example: no such host"), onForm, () -> local, "The server");
+        check(m.res == (onForm ? R.string.err_no_host_form : R.string.err_no_host) && text.get(m.res).contains("spelling")
+            && text.get(m.res).contains("address instead"),
+            "a name with no address" + where + (local ? "" : ", Nearby devices off") + ": says so, check the spelling or use the address");
+      }
+      m = Errors.message(sftp, err("[network] dial tcp: lookup nas.local: no such host"), onForm, () -> false, "The server");
+      check(m.res == R.string.err_local_network, "a .local name, Nearby devices off" + where + ": the permission is what's missing");
+      m = Errors.message(server("sftp", "{\"host\":\"nas.home.arpa\"}"), err("[network] dial tcp [fe80::20%wlan0]:22: connect: network is unreachable"),
+          onForm, () -> false, "The server");
+      check(m.res == R.string.err_local_network, "a name that leads to a local address, Nearby devices off" + where + ": the permission");
+      m = Errors.message(server("sftp", "{\"host\":\"169.254.10.20\"}"), err("[network] dial tcp 169.254.10.20:22: i/o timeout"), onForm, () -> false, "The server");
+      check(m.res == R.string.err_local_network, "a local address typed, Nearby devices off" + where + ": the permission");
+      m = Errors.message(server("sftp", "{\"host\":\"files.example.com\"}"), err("[network] dial tcp 203.0.113.9:22: i/o timeout"), onForm, () -> false, "The server");
+      check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "a server on the internet, Nearby devices off" + where + ": not the permission");
+      m = Errors.message(server("sftp", "{\"host\":\"files.example.com\"}"), err("[network] dial tcp 203.0.113.9:22: connect: operation not permitted"), onForm, () -> false, "The server");
+      check(m.res == R.string.err_local_network, "Android refusing the connection, Nearby devices off" + where + ": the permission");
+      m = Errors.message(sftp, err("[network] dial tcp: lookup nas.local: no such host"), onForm, () -> true, "The server");
+      check(m.res == (onForm ? R.string.err_no_host_form : R.string.err_no_host), "a .local name with Nearby devices on" + where + ": not found");
       // A cloud service has no address of its own to check: the internet
       // connection is the next step, whatever the network error, and the
       // local network permission doesn't matter.
@@ -187,13 +348,17 @@ public final class ErrorsTest {
       m = Errors.message(sftp, err("[badsettings] bad settings: unexpected end of JSON input"), onForm, () -> true, "The server");
       check(m.res == (onForm ? R.string.err_bad_settings_form : R.string.err_bad_settings),
           "settings the engine couldn't read" + where + ": says so");
+      Servers.Server ns = server("netstorage", "{\"host\":\"example-nsu.akamaihd.net/123\",\"account\":\"acct\"}");
+      m = Errors.message(ns, err("[badsettings] bad settings: secret is empty"), onForm, () -> true, "The server");
+      check(m.res == (onForm ? R.string.err_bad_settings_form : R.string.err_bad_settings),
+          "a NetStorage server without its secret" + where + ": settings Driveway can't use, never the engine's words");
       // An address the engine refused (SetRemote): the form's own sentence,
       // naming the field; elsewhere (a card, Files), which setting to
       // correct and where. Never "no longer on the server".
       Servers.Server dav = server("webdav", "{\"url\":\"https://dav.example.com\"}");
       m = Errors.message(dav, err("[badsettings] bad settings: the address in url can't be used (unreadable)"), onForm, () -> true, "The server");
       check(onForm ? m.res == R.string.address_unreadable && "Address".equals(m.args[0])
-          : m.res == R.string.err_bad_address && "Address".equals(m.args[1]) && text.get(m.res).contains("Change"),
+          : m.res == R.string.err_bad_address && "Address".equals(m.args[1]) && text.get(m.res).contains("choose Edit"),
           "an address the engine refused" + where + ": names Address" + (onForm ? "" : " and the next step"));
       m = Errors.message(dav, err("[badsettings] bad settings: the address in url can't be used (ambiguous)"), true, () -> true, "The server");
       check(m.res == R.string.address_ambiguous_login && "User name".equals(m.args[1]) && "Password".equals(m.args[2]),
@@ -220,10 +385,10 @@ public final class ErrorsTest {
    */
   private static final Map<String, String> ALLOWED_LINES = Map.of(
       "ServerActivity.java: formStatus.setText(e.getMessage());",
-      "2: e is collect()'s IllegalArgumentException, whose message is always one of Driveway's strings (needs, "
-          + "needs_login, form_failed, the address problems)",
-      "ServerActivity.java: markProblem(field, e.getMessage());",
-      "1: the same collect() exception, as the state of the field it names",
+      "1: e is collect()'s IllegalArgumentException (refuse(), for Connect, Save and Save anyway), whose message "
+          + "is always one of Driveway's strings (needs, needs_login, form_failed, the address problems)",
+      "ServerActivity.java: markProblem(field, e.getMessage(), true);",
+      "1: the same collect() exception, under the field it names and as that field's state",
       "ServerActivity.java: error = e.getMessage();",
       "1: e is an Errors.Worded (the catch above it), Driveway's own sentence",
       "DrivewayProvider.java: throw new UnsupportedOperationException(Errors.detail(e));",

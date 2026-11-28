@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 
 import com.merrimentlabs.driveway.engine.Engine;
 
@@ -175,6 +176,9 @@ final class Uploads {
     remember(local, serverId, path, gen, true, handed);
     promote(key, local, gen);
     if (failed.remove(key) != null) changed();
+    // A newer save of the file is on its way: a device-full note for an
+    // earlier one no longer speaks for it (its notification goes just below).
+    clearFull(app, serverId, path);
     // An earlier failure's notification (Try again, Discard) goes while this
     // save is on its way, including one resumed at start: Discard must not
     // delete a copy that is being sent. A new failure brings it back.
@@ -469,6 +473,10 @@ final class Uploads {
   static synchronized void recover(Context ctx) {
     if (recovered) return;
     recovered = true;
+    for (String k : fullNotes(ctx).getAll().keySet()) {
+      int at = k.indexOf(':');
+      if (at > 0) FullSaves.note(k.substring(0, at), k.substring(at + 1));
+    }
     File[] files = dir(ctx).listFiles();
     if (files == null) return;
     Map<String, File> newest = new HashMap<>();
@@ -571,7 +579,7 @@ final class Uploads {
   /** A server was removed: its saves still on the device go with it. */
   static void forgetServer(Context ctx, String serverId) {
     File[] notes = dir(ctx).listFiles((d, n) -> n.endsWith(".json"));
-    if (notes == null) return;
+    if (notes == null) notes = new File[0];
     NotificationManager nm = ctx.getSystemService(NotificationManager.class);
     for (File note : notes) {
       File f = new File(note.getPath().substring(0, note.getPath().length() - 5));
@@ -583,6 +591,11 @@ final class Uploads {
       failedWhy.remove(key);
       nm.cancel(key.hashCode());
       forget(f);
+    }
+    // Its device-full notes, and their notifications (no card shows them any more).
+    for (String path : FullSaves.pathsFor(serverId)) {
+      nm.cancel(key(serverId, path).hashCode());
+      clearFull(ctx, serverId, path);
     }
     changed();
   }
@@ -697,6 +710,12 @@ final class Uploads {
 
   /** The device ran out of room while an app was saving to a server. */
   static void deviceFull(Context ctx, Servers.Server s, String path) {
+    // On the server's card too: with notifications off, it would show nowhere.
+    // Kept across a restart: no upload runs after it to keep Driveway going.
+    if (FullSaves.note(s.id, path)) {
+      fullNotes(ctx).edit().putBoolean(key(s.id, path), true).apply();
+      changed();
+    }
     channel(ctx);
     String name = path.substring(path.lastIndexOf('/') + 1);
     ctx.getSystemService(NotificationManager.class).notify(key(s.id, path).hashCode(),
@@ -706,6 +725,26 @@ final class Uploads {
             .setContentText(ctx.getString(R.string.err_device_full))
             .setStyle(new Notification.BigTextStyle().bigText(ctx.getString(R.string.err_device_full)))
             .build());
+  }
+
+  /**
+   * Dismiss on the card: the device-full note goes, and its notification (they share the file's
+   * id), unless that id now belongs to a newer save's Try again.
+   */
+  static void dismissFull(Context ctx, String serverId, String path) {
+    if (!failed(serverId, path)) ctx.getSystemService(NotificationManager.class).cancel(key(serverId, path).hashCode());
+    clearFull(ctx, serverId, path);
+  }
+
+  private static void clearFull(Context ctx, String serverId, String path) {
+    if (!FullSaves.clear(serverId, path)) return;
+    fullNotes(ctx).edit().remove(key(serverId, path)).apply();
+    changed();
+  }
+
+  /** The device-full notes, by "serverId:path" (no backup; a file's path, no secrets). */
+  private static SharedPreferences fullNotes(Context c) {
+    return c.getApplicationContext().getSharedPreferences("full_saves", Context.MODE_PRIVATE);
   }
 
   static synchronized int running() {

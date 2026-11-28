@@ -57,7 +57,7 @@ doesn't make a server at home reachable from outside on its own.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/images/phone-servers.png" alt="Driveway on a phone: one server found on the network (DiskStation), then Family NAS, Media, Dropbox and Studio Mac, each with its kind and address, and Add a server"></td>
+    <td width="33%"><img src="docs/images/phone-servers.png" alt="Driveway on a phone: one server found on the network (DiskStation), then Family NAS, Media, Dropbox and Studio Mac, each with its kind and address, and Add a server and Open Files in a bar pinned at the bottom"></td>
     <td width="33%"><img src="docs/images/phone-identity.png" alt="Connecting to Studio Mac, step 3 of 3: Found 10.0.2.2, then Is this 10.0.2.2? with its RSA key, the file to compare it with (/etc/ssh/ssh_host_rsa_key.pub), and its SHA256 fingerprint, Cancel and Trust and continue; Sign in as driveway and Open your home folder still to come"></td>
     <td width="33%"><img src="docs/images/phone-done.png" alt="Studio Mac is in Files: Driveway's house with a car in the driveway, Open Files and Done, and the checklist with every step checked"></td>
   </tr>
@@ -178,11 +178,11 @@ an operation given up on mid-flight changes nothing afterward, and a check that 
 62,370 addresses, most with a password typed in, and puts each into every one of the 72 address
 settings rclone has (about 5.2 million checks): none is accepted with the password left in it,
 except where the service's own sign-in stays in the address (the HTTP kind, a proxy), and none
-that holds a password and a look-alike of `@`, `:` or `/` (a full-width `＠`, for example) is
-accepted at all; Go's errors about them come out of redaction without it; and for a pairwise
+that holds a password and a look-alike of `:` or `/` in its server part, or a look-alike of `@`
+anywhere (a full-width `＠`, for example), is accepted at all; Go's errors about them come out of redaction without it; and for a pairwise
 sample a connection attempt returns and logs none of it. Folders named with the full-width
-`：`, `？`, `＃` and `／` that Chinese and Japanese names use are accepted as typed when the
-address holds no `@`, and a connection attempt goes to their server. Engine statement coverage is
+`：`, `？`, `＃` and `／` that Chinese and Japanese names use are accepted as typed, with or
+without an `@` elsewhere in the address, and a connection attempt goes to their server. Engine statement coverage is
 measured by `./build.sh cover`. 637 plain-Java checks cover the service catalog, the Server
 field and the address check, the New labels, error messages, log redaction, the update check, and the wording rules every string
 follows. On an emulator, a debug-only harness drives the app through Android's documents API

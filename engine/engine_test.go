@@ -248,6 +248,12 @@ func TestSSHKey(t *testing.T) {
 	if err := Check("t-key"); err != nil {
 		t.Fatalf("key login with pinned host key: %v", err)
 	}
+	// An empty pinned-key file (an SFTP server saved with Save anyway, never trusted) refuses every
+	// key as unknown, so its first real connection asks rather than trusting silently.
+	_ = os.WriteFile(known, nil, 0o600)
+	if err := Check("t-key"); err == nil || !strings.HasPrefix(err.Error(), "[auth]") || !strings.Contains(err.Error(), "knownhosts: key is unknown") {
+		t.Fatalf("empty pinned-key file: %v", err)
+	}
 	// A different pinned key must be refused.
 	_ = os.WriteFile(known, []byte("[127.0.0.1]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb0JzZ9XqkV0Qy3V6sRjv5pY5i1n6+4i8U3k2m1nQ9x\n"), 0o600)
 	if err := Check("t-key"); err == nil || !strings.HasPrefix(err.Error(), "[auth]") {

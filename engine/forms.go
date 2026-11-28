@@ -31,7 +31,7 @@ const (
 	// files?" for the services it names.
 	stateListed = "listed"
 	// stateHidden: not listed anywhere. A server of the service added
-	// before keeps working (its card, Change and Files).
+	// before keeps working (its card, Edit and Files).
 	stateHidden = "hidden"
 )
 

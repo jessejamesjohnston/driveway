@@ -82,7 +82,7 @@ hand-built Java views, so each behavior below names the class that provides it.
   and announced when it changes. A service labeled New is read as "<name>, new" with its
   subtitle; the chip itself is skipped.
 - Screen titles and section headings are marked as headings, and window titles name each screen
-  (Add a server, Change server, About Driveway).
+  (Add a server, Edit server, About Driveway).
 - Each field's label is tied to it (`setLabelFor`); a long hint shown below its field is still
   read out as the field's hint. A required field left empty takes focus and shows its error.
 - Changes are announced: the form's status line (Connecting…, Connected, sign-in steps, errors),
@@ -133,7 +133,7 @@ hand-built Java views, so each behavior below names the class that provides it.
 - `android:supportsRtl="true"`; the custom layouts mirror themselves (cards, tiles, rows, the Back
   arrow and chevrons); text and buttons start at the start edge, not the left.
 - Right-click (or long press, or the Menu key) on a server's card opens its menu: Open in Files,
-  Change, Remove, the same as its ⋮ button. Right-click goes through Android's context-click
+  Edit, Remove, the same as its ⋮ button. Right-click goes through Android's context-click
   callback. Rows and buttons highlight on hover.
 
 ## How it is checked

@@ -160,6 +160,9 @@ func intlRows() []intlRow {
 		marks  = "why⁉"    // why⁉
 		marks2 = "what⁈"   // what⁈
 		dots   = "終わり。"    // 終わり。
+		lisu   = "ꓡꓲ ꓟꓲꓽ"  // Lisu, ending in the letter tone mya jeu (U+A4FD)
+		runic  = "ᚱᚢᚾ᛬ᚴ"   // runic, with the multiple punctuation (U+16EC)
+		boxes  = "表╱表"     // the box-drawing diagonal (U+2571)
 	)
 	var rows []intlRow
 	add := func(backend, setting, host string, values ...string) {
@@ -179,6 +182,21 @@ func intlRows() []intlRow {
 		"https://nas.example:5006/dav/"+colon+"/"+why+"/"+number+"/",
 		"https://nas.example/remote.php/dav/files/alice/"+colon+" "+slash+"/",
 		"https://nas.example/dav/"+colon+"/?x=1",
+		// Nextcloud with an email address for a user name: a raw @ in the
+		// path, and folders named in other scripts after it.
+		"https://nas.example/remote.php/dav/files/alice@example.com/"+lisu+"/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/"+runic+"/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/"+boxes+"/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/사진/文書/",
+		// The same Nextcloud path with Chinese, Japanese, Armenian and Hebrew
+		// names holding full-width or script punctuation: a path is never
+		// refused for a look-alike of : / ? #, @ or no @.
+		"https://nas.example/remote.php/dav/files/alice@example.com/写真：2024/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/なぜ？/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/第＃1/上／下/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/16：9 why⁉/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/℅ 16∶9 1⁄2 a∕b/",
+		"https://nas.example/remote.php/dav/files/alice@example.com/Ավարտ։/סוף׃/",
 	)
 	add("webdav", "url", "192.0.2.10", "http://192.0.2.10:8080/dav/"+colon+"/"+marks+"/")
 	add("webdav", "url", "例え.example", "https://例え.example/dav/"+colon+"/")
@@ -211,7 +229,7 @@ var intlPunycode = map[string]string{
 // punctuation changes nothing.
 func intlTwin(v string) string {
 	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune("：？＃／⁉⁈。…", r) {
+		if strings.ContainsRune("：？＃／⁉⁈。…ꓽ᛬╱℅∶⁄∕։׃", r) {
 			return '字'
 		}
 		return r
@@ -264,6 +282,15 @@ func (g genValue) secret() bool { return hasMarker(g.v) }
 const genLookalikes = "\uff20\ufe6b\uff1a\ua789\uff0f\uff1f\uff03\u2049"
 
 func genLookalike(v string) bool { return strings.ContainsAny(v, genLookalikes) }
+
+// genLookalikeNearSecret: the value has a look-alike where it can hide where
+// a password ends: in its user name, password or host (the server part), or
+// a look-alike @ anywhere. A look-alike only in a folder after the host
+// (会议：2024) moves nothing: the server part has ended at the first ASCII
+// / ? or #, and an ASCII @ still ends any login before it.
+func genLookalikeNearSecret(g genValue) bool {
+	return strings.ContainsAny(g.user.v+g.pass.v+g.host.v, genLookalikes) || strings.ContainsAny(g.v, "\uff20\ufe6b")
+}
 
 // genValues: every combination, with and without a scheme.
 func genValues() []genValue {
@@ -342,15 +369,24 @@ func (f *genFailures) report(t *testing.T) {
 // state.
 type matrixRun struct {
 	set    genSetting
-	val    genValue
-	fields bool // User name and Password already hold a login
-	params map[string]string
+	val    *genValue // shared with genValues' slice: millions of runs are kept
+	fields bool      // User name and Password already hold a login
 	// dangerous: accepted, and the password is still in an address.
 	dangerous bool
 }
 
+// params: the value in its setting, with a login in User name and Password
+// when the run has one.
+func (r matrixRun) params() map[string]string {
+	p := map[string]string{r.set.name: r.val.v}
+	if r.fields {
+		p["user"], p["pass"] = "bob", "fieldpw9"
+	}
+	return p
+}
+
 func (r matrixRun) json() string {
-	return paramsJSON(r.set.ri, r.params, loginInAddress[r.set.String()] != "")
+	return paramsJSON(r.set.ri, r.params(), loginInAddress[r.set.String()] != "")
 }
 
 // paramsJSON is params for SetRemote, with a made-up value for each required
@@ -392,19 +428,16 @@ func runMatrix(t *testing.T, fails *genFailures) (accepted []matrixRun, refused 
 	settings := genSettings(t)
 	values := genValues()
 	for _, s := range settings {
-		for _, val := range values {
+		for i := range values {
+			val := &values[i]
 			for _, fields := range []bool{false, true} {
 				if fields && !s.login {
 					continue
 				}
 				n++
-				params := map[string]string{s.name: val.v}
-				if fields {
-					params["user"], params["pass"] = "bob", "fieldpw9"
-				}
-				r := matrixRun{set: s, val: val, fields: fields, params: params}
+				r := matrixRun{set: s, val: val, fields: fields}
 				m := map[string]any{}
-				for k, v := range params {
+				for k, v := range r.params() {
 					m[k] = v
 				}
 				v := checkSettings(s.ri, m)
@@ -445,17 +478,31 @@ func checkAccepted(t *testing.T, fails *genFailures, r *matrixRun, m map[string]
 	s, val := r.set, r.val
 	exception := loginInAddress[s.String()] != ""
 	addr := fmtValue(m[s.name])
-	// A value with a look-alike and a marker is refused in every setting,
-	// the sign-in exceptions too: the services' errors write the look-alike
+	// A value with a marker and a look-alike in its server part, or a
+	// look-alike @ anywhere, is refused in every setting, the sign-in
+	// exceptions too: the services' errors write the look-alike
 	// percent-encoded, where no redactor can tell it from a folder's name.
 	// (Decided from the value's shapes, not from the check's own rule.)
-	if genLookalike(val.v) && val.secret() {
+	if genLookalikeNearSecret(*val) && val.secret() {
 		fails.add(t, "accepted with a look-alike character", "%s %q (fields %v)", s, val.v, r.fields)
 	}
 	if hasMarker(addr) {
 		r.dangerous = true
 		if !exception {
 			fails.add(t, "accepted with the password left in the address", "%s %q (fields %v) -> %q", s, val.v, r.fields, addr)
+		}
+	}
+	// With a login already in User name and Password, one typed in the
+	// address never replaces it: it is taken out, and the fields keep theirs.
+	if r.fields {
+		if v.Login == loginMoved || v.Login == loginMovedUser {
+			fails.add(t, "a login moved over the one in the fields", "%s %q (%s)", s, val.v, v.Login)
+		}
+		if fmtValue(m["user"]) != "bob" || fmtValue(m["pass"]) != "fieldpw9" {
+			fails.add(t, "the fields' login changed", "%s %q -> user %q", s, val.v, fmtValue(m["user"]))
+		}
+		if v.Login == loginDropped || v.Login == loginDroppedUser {
+			fails.count("a login taken out, the fields' kept")
 		}
 	}
 	// A login moved to User name and Password is the one typed, whole:
@@ -519,12 +566,14 @@ func genRedactCases() [][2]string {
 	seen := map[string]bool{}
 	var out [][2]string
 	for _, val := range genValues() {
-		// Values with a look-alike are left out: those with a password are
-		// refused in every setting (TestAddressMatrix fails on any it
-		// accepts), those without one hold nothing to hide, and Go
-		// writes the look-alike percent-encoded (%EF%BC%A0 for a full-width
-		// @), which the redactor doesn't read as an @.
-		if !val.secret() || !val.scheme || genLookalike(val.v) {
+		// Values with a look-alike in the server part or a look-alike @ are
+		// left out: those with a password are refused in every setting
+		// (TestAddressMatrix fails on any it accepts), those without one hold
+		// nothing to hide, and Go writes the look-alike percent-encoded
+		// (%EF%BC%A0 for a full-width @), which the redactor doesn't read as
+		// an @. A look-alike only in a folder stays in: its errors are
+		// redacted and checked like any other.
+		if !val.secret() || !val.scheme || genLookalikeNearSecret(val) {
 			continue
 		}
 		for _, txt := range genTexts(val.v) {
@@ -557,6 +606,9 @@ func TestAddressMatrix(t *testing.T) {
 	}
 	sort.Strings(tl)
 	t.Logf("look-alike values: %s", strings.Join(tl, ", "))
+	if fails.tally["a login taken out, the fields' kept"] == 0 {
+		t.Error("no run had a login in the fields and one in the address taken out: the fields half of the matrix holds no login")
+	}
 	t.Logf("check: %d settings x %d values (with and without a login in the fields) = %d runs in %v; with a password: %d accepted (%d still in an address, all in a setting whose sign-in stays there), %d refused",
 		len(genSettings(t)), len(genValues()), n, time.Since(t0).Round(time.Millisecond), len(accepted), dangerous, len(refused))
 

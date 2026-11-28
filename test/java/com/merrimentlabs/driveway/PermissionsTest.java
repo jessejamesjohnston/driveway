@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.merrimentlabs.driveway;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Before each Android permission dialog Driveway can bring up, the sentence it shows first
+ * (PermissionWhy.why): one for each permission the release asks for at run time (Nearby devices,
+ * notifications), for what is about to happen (adding a server, the weekly update check), saying
+ * what the permission is for and what happens without it, from the real strings.xml.
+ */
+public final class PermissionsTest {
+  private static int failures;
+
+  private static void check(boolean ok, String what) {
+    System.out.println((ok ? "PASS " : "FAIL ") + what);
+    if (!ok) failures++;
+  }
+
+  /** The source of the method that starts with signature, through its closing brace at two spaces. */
+  static String body(String source, String signature) {
+    int at = source.indexOf(signature);
+    if (at < 0) return "";
+    int end = source.indexOf("\n  }\n", at);
+    return source.substring(at, end < 0 ? source.length() : end);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Map<String, String> byName = new HashMap<>();
+    for (StringStyleTest.Entry e : StringStyleTest.entries(new File(System.getProperty("driveway.strings", "res/values/strings.xml")))) {
+      byName.put(e.name, e.text);
+    }
+    Map<Integer, String> text = new HashMap<>();
+    for (Field f : R.string.class.getFields()) text.put(f.getInt(null), byName.get(f.getName()));
+
+    String nearby = PermissionWhy.LOCAL_NETWORK, notify = PermissionWhy.NOTIFICATIONS;
+    String n = text.get(PermissionWhy.why(nearby, PermissionWhy.For.ADDING));
+    check(n.contains("Nearby devices") && n.contains("Without it"),
+        "adding a server, Nearby devices: what it is for and what happens without it: " + n);
+    String s = text.get(PermissionWhy.why(notify, PermissionWhy.For.ADDING));
+    check(s.contains("notifications") && s.contains("Without them"),
+        "adding a server, notifications: what they are for and what happens without them: " + s);
+    String w = text.get(PermissionWhy.why(notify, PermissionWhy.For.WEEKLY_CHECK));
+    check(w.contains("new version") && w.contains("Without them") && !w.equals(s),
+        "the weekly update check: a sentence of its own about notifications: " + w);
+    for (String t : new String[] {n, s, w}) {
+      check(t.startsWith("Next, Android asks"), "each sentence says Android's dialog comes next: " + t);
+    }
+    boolean threw = false;
+    try {
+      PermissionWhy.why("android.permission.CAMERA", PermissionWhy.For.ADDING);
+    } catch (IllegalArgumentException e) {
+      threw = true;
+    }
+    check(threw, "a permission with no sentence of its own is a mistake, not a dialog without a reason");
+    // Every runtime permission the release asks for has a sentence: the two in the manifest.
+    String manifest = new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of("AndroidManifest.xml")));
+    for (String p : new String[] {nearby, notify}) {
+      check(manifest.contains("\"" + p + "\""), "the manifest asks for " + p + ", which has a sentence");
+    }
+    check(!manifest.contains("CAMERA") && !manifest.contains("LOCATION") && !manifest.contains("NEARBY_WIFI"),
+        "no other runtime permission is in the manifest without a sentence");
+    // Nearby devices: what is true without it. Local servers can't be found or opened; ones
+    // reached over the internet still work. Not "at home", which a server at work also is not.
+    check(n.contains("local network") && n.contains("over the internet") && !n.contains("at home"),
+        "Nearby devices: local servers can't be found or opened, internet ones still work: " + n);
+
+    // Not now is remembered per reason: putting off the weekly check's sentence doesn't put off
+    // the one for failed saves while adding a server, and the reverse.
+    check(!PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.WEEKLY_CHECK)),
+        "Not now on notifications is kept apart for adding a server and for the weekly check");
+    check(!PermissionWhy.putOffKey(nearby, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING)),
+        "and apart for each permission");
+    String perms = Files.readString(Path.of("src/com/merrimentlabs/driveway/Permissions.java"));
+    check(perms.contains("putBoolean(PermissionWhy.putOffKey(p, what), true)") && perms.contains("getBoolean(PermissionWhy.putOffKey(p, what), false)")
+        && !perms.contains("putOffNotes(a).edit().putBoolean(p, ") && !perms.contains("putOffNotes(c).getBoolean(p, "),
+        "Permissions writes and reads Not now by PermissionWhy.putOffKey, not by the permission alone");
+    String main = Files.readString(Path.of("src/com/merrimentlabs/driveway/MainActivity.java"));
+    check(main.contains("Permissions.putOff(this, p, PermissionWhy.For.ADDING)"),
+        "adding a server checks Not now for its own reason");
+
+    // Look for servers on the add screen: the same sentence first as adding a server, every time
+    // it is tapped (Not now while adding doesn't silence a button the person chose), and after a
+    // refusal for good the button says Open Settings and opens App info.
+    String server = Files.readString(Path.of("src/com/merrimentlabs/driveway/ServerActivity.java"));
+    String look = body(server, "private void renderFound()");
+    check(look.contains("Permissions.explainThenAsk(this, MainActivity.LOCAL_NETWORK, PermissionWhy.For.ADDING, ASK_LOOK"),
+        "Look for servers says why first, as adding a server does");
+    check(look.contains("Permissions.allowLabel(this, MainActivity.LOCAL_NETWORK, R.string.look_for_servers)"),
+        "Look for servers is labeled Open Settings once Nearby devices was refused for good");
+    check(look.contains("Permissions.appInfo(this)") && !look.contains("Permissions.allow("),
+        "after a refusal for good it opens App info, and never Android's dialog without the sentence");
+    check(!look.contains("putOff"), "a tap on Look for servers isn't silenced by an earlier Not now");
+    check(!server.contains("Permissions.allow("), "nothing else in ServerActivity.java asks without the sentence");
+    System.out.println(failures == 0 ? "PermissionsTest: all passed" : "PermissionsTest: " + failures + " failed");
+    if (failures > 0) System.exit(1);
+  }
+}
