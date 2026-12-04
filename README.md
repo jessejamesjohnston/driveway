@@ -88,10 +88,12 @@ Merriment Labs. What it contacts:
 - **A cloud service's sign-in and API hosts, when you connect that service**: for example
   `www.dropbox.com` and `api.dropboxapi.com`, `login.microsoftonline.com` and
   `graph.microsoft.com`, `account.box.com` and `api.box.com`.
-- **`api.github.com`**, only when you tap Check for updates in Settings, or about once a week
-  if you turn on Check weekly (off until you do). It asks for the latest release's version
-  number and sends nothing about you or your device; a newer version opens the release page
-  in your browser.
+- **`api.github.com`**, only when you select Check for updates in Settings, or about once a week
+  if you turn on the switch at the end of that row (off until you do). It asks for the latest
+  release's version number and sends nothing about you or your device. The weekly check stays
+  scheduled across a restart of your device (the "run at startup" permission); with the switch off
+  nothing is scheduled. The answer shows at the
+  bottom of Settings; for a newer version, View release opens the release page in your browser.
 
 The servers you add, with their passwords, keys and sign-in tokens, are stored on your device,
 encrypted with an Android Keystore key, and left out of Android backup. While you save, a copy
@@ -114,7 +116,7 @@ which `apksigner verify --print-certs driveway-<version>.apk` prints as
 The easy check, from a clone of this repository, is `scripts/release.sh --verify driveway-<version>.apk`:
 it verifies the signature and compares the certificate for you. Each release also lists
 the file's SHA-256 in `SHA256SUMS`. Every release is signed with that key, so a new one installs
-over the old. To hear about new versions, turn on Check weekly in Settings, watch this
+over the old. To hear about new versions, turn on the weekly switch on Check for updates in Settings, watch this
 repository's releases, or add it to an updater such as
 [Obtainium](https://github.com/ImranR98/Obtainium).
 

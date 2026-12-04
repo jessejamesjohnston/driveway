@@ -4,12 +4,16 @@ package com.merrimentlabs.driveway;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -20,8 +24,9 @@ import android.widget.TextView;
  * why a server can't be reached or a failed save went unannounced), then the
  * About block every Merriment Labs app shares, in the same order: the app and
  * its version, Merriment Labs, Source code, Privacy, Open-source notices,
- * License, Check for updates with its weekly switch; then Driveway's Help and
- * Contact; and the copyright line under the card.
+ * License, Check for updates with its weekly switch (one two-target row, rule
+ * 35); then Driveway's Help and Contact; and the copyright line under the card.
+ * A check's answer shows in the message bar at the bottom of the page.
  */
 public final class SettingsActivity extends Activity {
   static final String HELP = "https://merrimentlabs.com/support/driveway";
@@ -32,14 +37,23 @@ public final class SettingsActivity extends Activity {
   static final String LICENSE = SOURCE + "/blob/main/LICENSE";
 
   private LinearLayout permissions;
-  private TextView updateState;
+  private TextView updateLine;
   private View updateRow;
+  private M3Switch weekly;
+  private LinearLayout underUpdates;
+  private MessageBar messages;
+  private UpdateCheck.Ask ask;
+  private UpdateCheck.Store store;
   private boolean checking;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    LinearLayout col = Ui.page(this);
+    Ui.Page page = Ui.pageWithBar(this, Ui.PAGE_WIDTH);
+    messages = new MessageBar(page);
+    LinearLayout col = page.col;
+    store = UpdateJob.store(this);
+    ask = new UpdateCheck.Ask(store);
     col.addView(Ui.topBar(this, getString(R.string.settings), v -> finish()));
 
     col.addView(Ui.heading(this, getString(R.string.permissions)));
@@ -67,13 +81,12 @@ public final class SettingsActivity extends Activity {
     about.addView(leaves(Ui.cardRow(this, Ui.icon(this, R.drawable.ic_gavel, R.color.muted, 24), getString(R.string.license),
         getString(R.string.license_sub), Ui.external(this), v -> open(LICENSE)), R.string.license, getString(R.string.license_sub), false));
     about.addView(Ui.divider(this));
-    LinearLayout update = Ui.cardRow(this, Ui.icon(this, R.drawable.ic_system_update, R.color.muted, 24),
-        getString(R.string.update_check), getString(R.string.update_check_sub), null, v -> checkForUpdates());
-    updateRow = update;
-    updateState = (TextView) ((LinearLayout) update.getChildAt(1)).getChildAt(1);
-    Ui.announces(updateState);
-    about.addView(update);
-    about.addView(weeklyRow());
+    about.addView(updatesRow());
+    underUpdates = Ui.column(this);
+    about.addView(underUpdates);
+    // A sentence left unanswered on an earlier visit shows again while Android would still ask.
+    ask.resume(weekly.isChecked(), androidWillAsk());
+    showUpdates();
     about.addView(Ui.divider(this));
     // Driveway's own rows, below the shared block.
     about.addView(leaves(Ui.cardRow(this, Ui.icon(this, R.drawable.ic_help, R.color.muted, 24), getString(R.string.help),
@@ -95,96 +108,165 @@ public final class SettingsActivity extends Activity {
   }
 
   /**
-   * Check for updates: one question to GitHub, its answer under the row,
-   * and the release page opened when there is a newer version.
+   * The updates row (consistency rule 35), two targets as Android's Settings draws its Wi-Fi row:
+   * the row, "Check for updates", checks now when selected; a switch at its far end, behind a thin
+   * divider, turns the weekly check on or off. Selecting the switch never starts a check, and
+   * selecting the row never flips the switch. The row's line explains the row; the answer goes to
+   * the message bar. A screen reader hears the row as a button, "Check for updates, <line>", and
+   * the switch as its own stop, "Check weekly".
+   */
+  private View updatesRow() {
+    LinearLayout r = Ui.row(this);
+    r.setGravity(Gravity.CENTER_VERTICAL);
+    r.setPaddingRelative(0, 0, Ui.dp(this, SwitchSpec.ROW_END_PADDING), 0);
+    LinearLayout check = Ui.cardRow(this, Ui.icon(this, R.drawable.ic_system_update, R.color.muted, 24),
+        getString(R.string.update_check), getString(R.string.update_idle_off), null, v -> checkForUpdates());
+    check.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+    updateRow = check;
+    updateLine = (TextView) ((LinearLayout) check.getChildAt(1)).getChildAt(1);
+    Ui.announces(updateLine);
+    check.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+      @Override
+      public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(host, info);
+        info.setClassName(android.widget.Button.class.getName());
+      }
+    });
+    r.addView(check, Ui.weight());
+    View divider = new View(this);
+    divider.setBackgroundColor(Ui.color(this, R.color.line));
+    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 1), Ui.dp(this, 32));
+    dl.setMarginEnd(Ui.dp(this, 12));
+    r.addView(divider, dl);
+    // A Material 3 switch (M3Switch), its drawn end on the trailing icons' drawn edge (SwitchSpec).
+    weekly = new M3Switch(this);
+    weekly.setChecked(UpdateCheck.weekly(store));
+    weekly.setContentDescription(getString(R.string.update_weekly));
+    weekly.setOnChange(this::switchWeekly);
+    LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT);
+    sl.setMarginEnd(Math.round(SwitchSpec.endMargin() * getResources().getDisplayMetrics().density));
+    r.addView(weekly, sl);
+    return r;
+  }
+
+  /**
+   * The switch: turning it on schedules the weekly job and, when notifications can't show yet,
+   * explains first (the sentence with Not now and Continue; Android's question only from
+   * Continue), or, once they are off for good, shows the note with Open Settings.
+   */
+  private void switchWeekly(boolean on) {
+    UpdateCheck.setWeekly(store, on);
+    UpdateJob.sync(this);
+    if (on) {
+      ask.switchedOn(notificationsShow(), androidWillAsk());
+    } else {
+      ask.switchedOff();
+    }
+    showUpdates();
+  }
+
+  /**
+   * Check for updates: one question to GitHub, its answer in the message bar. A second press
+   * while a check runs does nothing. The release page opens only from the bar's View release.
    */
   private void checkForUpdates() {
     if (checking) return;
     String version = version();
     checking = true;
-    showUpdateState(getString(R.string.update_checking));
+    showUpdates();
     new Thread(() -> {
       UpdateCheck.Result r = UpdateCheck.check(version, UpdateCheck.API);
       runOnUiThread(() -> {
         checking = false;
         if (isDestroyed()) return;
-        showUpdateState(updateWords(r));
-        if (r.outcome == UpdateCheck.Outcome.AVAILABLE) open(UpdateCheck.RELEASES_PAGE);
+        showUpdates();
+        if (r.outcome == UpdateCheck.Outcome.AVAILABLE) {
+          messages.show(getString(R.string.update_available, r.version), getString(R.string.update_view_release),
+              () -> open(UpdateCheck.RELEASES_PAGE));
+        } else {
+          messages.show(getString(UpdateCheck.answer(r.outcome)), null, null);
+        }
       });
     }).start();
   }
 
-  /** The check's state under the row, and in what TalkBack reads for the row. */
-  private void showUpdateState(String words) {
-    updateState.setText(words);
-    updateRow.setContentDescription(getString(R.string.update_check) + ", " + words);
+  /** The row's line (and what a screen reader reads for it), and what shows under the row. */
+  private void showUpdates() {
+    String line = getString(UpdateCheck.line(checking, weekly.isChecked()));
+    if (!line.contentEquals(updateLine.getText())) updateLine.setText(line);
+    updateRow.setContentDescription(getString(R.string.update_check) + ", " + line);
+    underUpdates.removeAllViews();
+    if (ask.asking()) {
+      underUpdates.addView(askNotifications());
+    } else if (ask.offNote(weekly.isChecked(), notificationsShow())) {
+      underUpdates.addView(notificationsOffNote());
+    }
   }
 
-  private String updateWords(UpdateCheck.Result r) {
-    switch (r.outcome) {
-      case AVAILABLE:
-        return getString(R.string.update_available, r.version);
-      case UP_TO_DATE:
-        return getString(R.string.update_latest);
-      case NO_RELEASE:
-        return getString(R.string.update_no_release);
-      case OFFLINE:
-        return getString(R.string.update_offline);
-      default:
-        return getString(R.string.update_failed);
-    }
+  /** The sentence before Android's question, with Not now and Continue at the end (rule 17). */
+  private View askNotifications() {
+    LinearLayout box = Ui.column(this);
+    box.setPaddingRelative(Ui.dp(this, 56), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+    box.addView(Ui.secondary(this, getString(R.string.update_ask)));
+    LinearLayout row = Ui.row(this);
+    row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+    row.setPadding(0, Ui.dp(this, 8), 0, 0);
+    row.addView(Ui.flat(this, getString(R.string.not_now), v -> {
+      ask.notNow();
+      showUpdates();
+    }));
+    LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT);
+    gap.setMarginStart(Ui.dp(this, 8));
+    row.addView(Ui.button(this, getString(R.string.continue_), v -> {
+      if (ask.continued()) Permissions.request(this, new String[] {PermissionWhy.NOTIFICATIONS}, ASK_NOTIFY);
+      showUpdates();
+    }), gap);
+    box.addView(row);
+    return box;
   }
 
   /**
-   * Check weekly, off until turned on. Turning it on asks for notifications
-   * (where they're still off), since that is how a newer version is told.
+   * Whenever the switch is on and a notification can't show: what won't happen, and the way to
+   * fix it (rule 18): Allow notifications brings up Android's question while it would still ask,
+   * Open Settings opens Driveway's notification settings once it no longer does.
    */
-  private View weeklyRow() {
-    UpdateCheck.Store store = UpdateJob.store(this);
-    android.widget.Switch sw = new android.widget.Switch(this);
-    sw.setChecked(UpdateCheck.weekly(store));
-    sw.setClickable(false);
-    sw.setFocusable(false);
-    sw.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    LinearLayout r = Ui.cardRow(this, Ui.icon(this, R.drawable.ic_schedule, R.color.muted, 24),
-        getString(R.string.update_weekly), getString(R.string.update_weekly_sub), sw, v -> {
-          boolean on = !UpdateCheck.weekly(store);
-          UpdateCheck.setWeekly(store, on);
-          sw.setChecked(on);
-          v.setStateDescription(getString(on ? R.string.on : R.string.off));
-          UpdateJob.sync(this);
-          if (on && !Permissions.granted(this, Permissions.NOTIFICATIONS)) {
-            // Why first, then Android's dialog; refused for good, App info (Permissions.allow).
-            if (Permissions.canAsk(this, Permissions.NOTIFICATIONS)) {
-              Permissions.explainThenAsk(this, Permissions.NOTIFICATIONS, PermissionWhy.For.WEEKLY_CHECK, ASK_NOTIFY, () -> {});
-            } else {
-              Permissions.allow(this, ASK_NOTIFY, Permissions.NOTIFICATIONS);
-            }
-          }
-        });
-    // Read as a switch with its state.
-    r.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-      @Override
-      public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
-        super.onInitializeAccessibilityNodeInfo(host, info);
-        info.setClassName(android.widget.Switch.class.getName());
-        info.setCheckable(true);
-        checked(info, UpdateCheck.weekly(store));
+  private View notificationsOffNote() {
+    LinearLayout note = Ui.row(this);
+    note.setGravity(Gravity.CENTER_VERTICAL);
+    note.setBackground(Ui.rounded(this, R.color.accent_container, 12));
+    note.setPaddingRelative(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+    TextView t = Ui.text(this, getString(R.string.update_notifications_off), 14, 400);
+    t.setTextColor(Ui.color(this, R.color.on_accent_container));
+    note.addView(t, Ui.weight());
+    boolean willAsk = androidWillAsk();
+    note.addView(Ui.flat(this, getString(UpdateCheck.noteAction(willAsk)), v -> {
+      if (willAsk) {
+        Permissions.request(this, new String[] {PermissionWhy.NOTIFICATIONS}, ASK_NOTIFY);
+      } else {
+        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
       }
-    });
-    r.setStateDescription(getString(sw.isChecked() ? R.string.on : R.string.off));
-    return r;
+    }));
+    FrameLayout wrap = new FrameLayout(this);
+    wrap.setPaddingRelative(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+    wrap.addView(note);
+    return wrap;
   }
 
-  /** A checkable node's state: the int form from Android 16, the boolean form (deprecated there) before it. */
-  @SuppressWarnings("deprecation") // setChecked(boolean) is the only form before Android 16 (API 36)
-  private static void checked(android.view.accessibility.AccessibilityNodeInfo info, boolean on) {
-    if (android.os.Build.VERSION.SDK_INT >= 36) {
-      info.setChecked(on ? android.view.accessibility.AccessibilityNodeInfo.CHECKED_STATE_TRUE
-          : android.view.accessibility.AccessibilityNodeInfo.CHECKED_STATE_FALSE);
-    } else {
-      info.setChecked(on);
-    }
+  /**
+   * Whether Driveway's notifications are on at the app level: the permission granted and
+   * notifications on. A blocked App updates channel alone shows no note (rule 35, after a
+   * refusal); it only stops the weekly job (UpdateCheck.canNotify).
+   */
+  private boolean notificationsShow() {
+    NotificationManager nm = getSystemService(NotificationManager.class);
+    return Permissions.granted(this, PermissionWhy.NOTIFICATIONS) && nm != null && nm.areNotificationsEnabled();
+  }
+
+  /** Whether Android would show its notification question: not granted, and not refused for good. */
+  private boolean androidWillAsk() {
+    return !Permissions.granted(this, PermissionWhy.NOTIFICATIONS) && Permissions.canAsk(this, PermissionWhy.NOTIFICATIONS);
   }
 
   private View appIcon() {
@@ -210,6 +292,7 @@ public final class SettingsActivity extends Activity {
   protected void onResume() {
     super.onResume();
     showPermissions();
+    showUpdates();
   }
 
   // In a desktop window, Android's Settings opens beside Driveway, which
@@ -217,7 +300,10 @@ public final class SettingsActivity extends Activity {
   @Override
   public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    if (focused) showPermissions();
+    if (focused) {
+      showPermissions();
+      showUpdates();
+    }
   }
 
   private void showPermissions() {
@@ -257,6 +343,7 @@ public final class SettingsActivity extends Activity {
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
     showPermissions();
+    showUpdates();
   }
 
 

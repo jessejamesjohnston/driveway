@@ -71,8 +71,8 @@ public final class MainActivity extends Activity {
     // Notes this version for the New labels on every start, so an update
     // labels only what it added since the version last run.
     NewLabelRows.store(this);
-    // The weekly update check's job, armed again after a device restart
-    // (only when the person turned the check on).
+    // The weekly update check's job, in line with the switch (a job from an
+    // older version, which wasn't kept across a restart, is replaced).
     UpdateJob.sync(this);
     page = Ui.pageWithBar(this, WIDE_PAGE);
     col = page.col;

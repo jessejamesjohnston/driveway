@@ -14,4 +14,11 @@
   <color name="attention_ink">#FFF2C46B</color>
   <color name="trust_bg">#FF4A1E17</color>
   <color name="trust_ink">#FFFFB4A8</color>
+  <!-- The message bar: the page's colors inverted (Material's inverse surface), its action in the
+       accent that reads on it. -->
+  <!-- The Material 3 switch's off track (surface container highest). -->
+  <color name="switch_track_off">#FF323B37</color>
+  <color name="bar_bg">#FFE6EEEA</color>
+  <color name="bar_ink">#FF17201C</color>
+  <color name="bar_action">#FF2F6F5E</color>
 </resources>

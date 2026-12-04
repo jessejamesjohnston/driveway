@@ -214,6 +214,34 @@ public final class StringStyleTest {
     // About rows that leave the app, read out in the words every Merriment Labs app uses (rule 13).
     check("%1$s, %2$s, opens in browser".equals(byName.get("about_row_browser")) && "%1$s, %2$s, opens email".equals(byName.get("about_row_email")),
         "About rows that leave the app: \"<title>, <subtitle>, opens in browser\" and \"..., opens email\"");
+    // The updates row and its message bar, in the words every Merriment Labs app uses (rule 35,
+    // Bookmend's strings with Driveway's name).
+    String[][] updates = {
+        {"update_check", "Check for updates"},
+        {"update_weekly", "Check weekly"},
+        {"update_idle_off", "Select to check now. The switch checks weekly."},
+        {"update_idle_on", "Checks weekly. Select to check now."},
+        {"update_checking", "Checking GitHub…"},
+        {"update_available", "Version %1$s is available"},
+        {"update_view_release", "View release"},
+        {"update_latest", "You have the latest version"},
+        {"update_no_release", "No release is published yet"},
+        {"update_offline", "Couldn't reach GitHub. Check your connection and try again."},
+        {"update_failed", "GitHub didn't answer with a release. Try again later."},
+        {"update_ask", "Driveway tells you about a new version with a notification. Allow notifications so it can show."},
+        {"update_notifications_off", "Notifications are off, so a new version won't be announced"},
+        {"update_channel", "App updates"},
+        {"update_notification_title", "Driveway %1$s is available"},
+        {"update_notification_text", "Opens the release page on GitHub"},
+        {"not_now", "Not now"},
+        {"continue_", "Continue"},
+        {"close", "Close"},
+        {"allow_notifications", "Allow notifications"},
+        {"open_settings", "Open Settings"},
+    };
+    for (String[] u : updates) {
+      check(u[1].equals(byName.get(u[0])), "the updates row says, word for word: " + u[0] + " = " + u[1] + " (is " + byName.get(u[0]) + ")");
+    }
   }
 
   private static void everyAllowlistEntryNamesAStringAndSaysWhy(List<Entry> all) {

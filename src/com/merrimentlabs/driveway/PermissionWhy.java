@@ -13,8 +13,11 @@ final class PermissionWhy {
   static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
   static final String NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
 
-  /** What Driveway is about to do when it asks: the sentence depends on it. */
-  enum For { ADDING, WEEKLY_CHECK }
+  /**
+   * What Driveway is about to do when it asks: the sentence depends on it. (The weekly update
+   * check asks in its own row, with the house's sentence: SettingsActivity, UpdateCheck.Ask.)
+   */
+  enum For { ADDING }
 
   /**
    * The sentence (a string id) shown before Android's dialog for p. Every permission the release
@@ -22,13 +25,13 @@ final class PermissionWhy {
    */
   static int why(String p, For what) {
     if (LOCAL_NETWORK.equals(p)) return R.string.ask_nearby_why;
-    if (NOTIFICATIONS.equals(p)) return what == For.WEEKLY_CHECK ? R.string.ask_notifications_weekly_why : R.string.ask_notifications_why;
+    if (NOTIFICATIONS.equals(p)) return R.string.ask_notifications_why;
     throw new IllegalArgumentException("no sentence for " + p);
   }
 
   /**
-   * Where Not now is remembered: per permission and per reason, so putting off one sentence (the
-   * weekly check's) never hides another (the one for failed saves while adding a server).
+   * Where Not now is remembered: per permission and per reason, so putting off one sentence never
+   * hides another.
    */
   static String putOffKey(String p, For what) {
     return p + "/" + what.name();

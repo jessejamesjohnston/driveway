@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * Before each Android permission dialog Driveway can bring up, the sentence it shows first
  * (PermissionWhy.why): one for each permission the release asks for at run time (Nearby devices,
- * notifications), for what is about to happen (adding a server, the weekly update check), saying
+ * notifications), for what is about to happen (adding a server), saying
  * what the permission is for and what happens without it, from the real strings.xml.
  */
 public final class PermissionsTest {
@@ -45,10 +45,7 @@ public final class PermissionsTest {
     String s = text.get(PermissionWhy.why(notify, PermissionWhy.For.ADDING));
     check(s.contains("notifications") && s.contains("Without them"),
         "adding a server, notifications: what they are for and what happens without them: " + s);
-    String w = text.get(PermissionWhy.why(notify, PermissionWhy.For.WEEKLY_CHECK));
-    check(w.contains("new version") && w.contains("Without them") && !w.equals(s),
-        "the weekly update check: a sentence of its own about notifications: " + w);
-    for (String t : new String[] {n, s, w}) {
+    for (String t : new String[] {n, s}) {
       check(t.startsWith("Next, Android asks"), "each sentence says Android's dialog comes next: " + t);
     }
     boolean threw = false;
@@ -65,15 +62,22 @@ public final class PermissionsTest {
     }
     check(!manifest.contains("CAMERA") && !manifest.contains("LOCATION") && !manifest.contains("NEARBY_WIFI"),
         "no other runtime permission is in the manifest without a sentence");
+    // The install-time permissions, pinned: adding one is a decision (README, SECURITY, the privacy page).
+    java.util.Set<String> listed = new java.util.TreeSet<>();
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("<uses-permission android:name=\"([^\"]+)\"").matcher(manifest);
+    while (m.find()) listed.add(m.group(1));
+    check(listed.equals(new java.util.TreeSet<>(java.util.List.of("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+        nearby, notify, "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.RECEIVE_BOOT_COMPLETED"))), "the manifest's permissions are exactly the listed seven " + listed);
+    String job = Files.readString(Path.of("src/com/merrimentlabs/driveway/UpdateJob.java"));
+    check(job.contains(".setPersisted(true)") && manifest.contains("RECEIVE_BOOT_COMPLETED"),
+        "the weekly update job is persisted across a restart, which needs RECEIVE_BOOT_COMPLETED");
     // Nearby devices: what is true without it. Local servers can't be found or opened; ones
     // reached over the internet still work. Not "at home", which a server at work also is not.
     check(n.contains("local network") && n.contains("over the internet") && !n.contains("at home"),
         "Nearby devices: local servers can't be found or opened, internet ones still work: " + n);
 
-    // Not now is remembered per reason: putting off the weekly check's sentence doesn't put off
-    // the one for failed saves while adding a server, and the reverse.
-    check(!PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.WEEKLY_CHECK)),
-        "Not now on notifications is kept apart for adding a server and for the weekly check");
+    // Not now is remembered per permission.
     check(!PermissionWhy.putOffKey(nearby, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING)),
         "and apart for each permission");
     String perms = Files.readString(Path.of("src/com/merrimentlabs/driveway/Permissions.java"));

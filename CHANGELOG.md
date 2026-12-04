@@ -4,6 +4,32 @@ What changed in each version of Driveway, for people who use it. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the app's own numbering.
 Versions 0.1.0 to 0.2.13 were private test builds and were not published.
 
+## [0.3.2] - 2026-12-04
+
+Version 0.3.2.
+
+### Changed
+- Settings, About: **Check for updates** and **Check weekly** are now one row, as in the other
+  Merriment Labs apps. Select the row to check now; the switch at its end turns the weekly check
+  on or off (still off until you turn it on; if you had it on, it stays on). The line under the
+  row says what each part does.
+- The switch is the Material 3 switch the other Merriment Labs apps use, in Driveway's colors,
+  lined up with the icons in the rows around it.
+- The answer to a check appears in a message bar at the bottom of Settings instead of under the
+  row. When a newer version is out, the bar says so and **View release** opens its page in your
+  browser; the page no longer opens by itself. The bar stays up 6 seconds, or 10 when it has View release
+  (longer if you asked Android for more time to act), and waits while you're on its buttons.
+- Turning on the weekly check explains the notification in a sentence under the row, with Not now
+  and Continue, before Android asks. Whenever the switch is on but a notification can't be shown
+  (you chose Not now or Don't allow, or turned Driveway's notifications off later), a note under the row says
+  a new version won't be announced, with **Allow notifications** while Android would still ask and
+  **Open Settings** once it won't.
+- The weekly check asks GitHub nothing in a week when Driveway couldn't show a notification. The
+  check follows no redirect and reads a smaller, time-limited answer.
+- The weekly check now stays scheduled across a restart of your device, so it keeps working if
+  you use Driveway only through Files. This adds Android's "run at startup" permission
+  (RECEIVE_BOOT_COMPLETED); nothing is scheduled while the weekly switch is off.
+
 ## [0.3.1] - 2026-11-28
 
 Version 0.3.1.

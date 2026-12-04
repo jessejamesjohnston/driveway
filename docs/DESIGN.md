@@ -262,12 +262,14 @@ soft tiles, a gear for Settings, "this device", no toasts.
 - **Settings**: Permissions (Nearby devices, Notifications, each with Allow
   Nearby devices / Allow notifications when off), then the About block every
   Merriment Labs app shares (version, Merriment Labs, Source code, Privacy,
-  Open-source notices, License, Check for updates and the opt-in weekly
-  check), then Help and Contact, and the copyright line. The update check
+  Open-source notices, License, and Check for updates as one two-target row:
+  the row checks now, a switch at its end turns on the weekly check, consistency
+  rule 35), then Help and Contact, and the copyright line. The update check
   (`UpdateCheck`, `UpdateJob`) asks GitHub's public latest-release endpoint
-  for the newest version and opens the release page; it sends nothing about
-  the person or the device, and with the weekly check off it runs only when
-  tapped. Licenses are a screen of their own:
+  for the newest version, follows no redirect, and puts its answer in the
+  page's message bar (`MessageBar`), where View release opens the release
+  page; it sends nothing about the person or the device, and with the weekly
+  switch off it runs only when selected. Licenses are a screen of their own:
   Driveway's license first, then every component, each opening its full text
   as a page. The typeface (OFL-1.1) and the icons (Apache-2.0) are listed with
   the Go modules (`tools/notices`).

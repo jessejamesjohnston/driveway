@@ -45,6 +45,10 @@ public final class UpdateCheckTest {
     final List<String> requests = new ArrayList<>();
     volatile int code = 200;
     volatile String body = "";
+    /** A Location header to send (a redirect), or null. */
+    volatile String location;
+    /** When over 0, the body goes out a byte at a time with this pause between bytes. */
+    volatile int dripMs;
 
     FakeGitHub() throws Exception {
       server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -55,8 +59,21 @@ public final class UpdateCheckTest {
           requests.add(r.toString());
         }
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
+        if (location != null) ex.getResponseHeaders().set("Location", location);
         ex.sendResponseHeaders(code, b.length == 0 ? -1 : b.length);
-        if (b.length > 0) ex.getResponseBody().write(b);
+        try {
+          if (dripMs > 0) {
+            for (byte x : b) {
+              ex.getResponseBody().write(x);
+              ex.getResponseBody().flush();
+              Thread.sleep(dripMs);
+            }
+          } else if (b.length > 0) {
+            ex.getResponseBody().write(b);
+          }
+        } catch (InterruptedException | java.io.IOException e) {
+          // The client gave up: the drip test's point.
+        }
         ex.close();
       });
       server.start();
@@ -114,6 +131,217 @@ public final class UpdateCheckTest {
     check(!UpdateCheck.shouldAnnounce(s, new UpdateCheck.Result(UpdateCheck.Outcome.UP_TO_DATE, null)),
         "nothing is announced when up to date");
 
+    // An install that had "Check weekly" on before the two rows became one keeps it on: the same
+    // setting, under the same name, in the same preferences file.
+    MapStore old = new MapStore();
+    old.m.put("update_weekly", "true");
+    check(UpdateCheck.weekly(old), "an install with the old Check weekly row on keeps the weekly check on");
+    old.m.put("update_weekly", "false");
+    check(!UpdateCheck.weekly(old), "and one that had it off keeps it off");
+    String job = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/UpdateJob.java"));
+    check(job.contains("getSharedPreferences(\"updates\", Context.MODE_PRIVATE)") && "update_weekly".equals(UpdateCheck.KEY_WEEKLY),
+        "the setting still lives in the updates preferences as update_weekly");
+
+    // A week's run: nothing is asked of GitHub when the switch is off or untouched, or when a
+    // notification can't be shown.
+    int[] calls = {0};
+    java.util.function.Supplier<UpdateCheck.Result> newer030 = () -> {
+      calls[0]++;
+      return new UpdateCheck.Result(UpdateCheck.Outcome.AVAILABLE, "0.3.0");
+    };
+    MapStore untouched = new MapStore();
+    check(UpdateCheck.weeklyRun(untouched, true, newer030) == null && calls[0] == 0, "switch never touched: no request");
+    UpdateCheck.setWeekly(untouched, false);
+    check(UpdateCheck.weeklyRun(untouched, true, newer030) == null && calls[0] == 0, "switch off: no request");
+    UpdateCheck.setWeekly(untouched, true);
+    check(UpdateCheck.weeklyRun(untouched, false, newer030) == null && calls[0] == 0,
+        "switch on but notifications can't show: no request");
+    check("0.3.0".equals(UpdateCheck.weeklyRun(untouched, true, newer030)) && calls[0] == 1,
+        "switch on and notifications show: one request, and the newer version to announce");
+    UpdateCheck.announced(untouched, new UpdateCheck.Result(UpdateCheck.Outcome.AVAILABLE, "0.3.0"));
+    check(UpdateCheck.weeklyRun(untouched, true, newer030) == null && calls[0] == 2, "a version already announced isn't again");
+    check(UpdateCheck.weeklyRun(untouched, true, () -> new UpdateCheck.Result(UpdateCheck.Outcome.OFFLINE, null)) == null,
+        "a failed week announces nothing");
+
+    // The row's line explains the row, and never becomes the answer.
+    check(UpdateCheck.line(false, false) == R.string.update_idle_off, "switch off: Select to check now. The switch checks weekly.");
+    check(UpdateCheck.line(false, true) == R.string.update_idle_on, "switch on: Checks weekly. Select to check now.");
+    check(UpdateCheck.line(true, false) == R.string.update_checking && UpdateCheck.line(true, true) == R.string.update_checking,
+        "while checking: Checking GitHub…");
+    // The message bar's sentence for each answer.
+    check(UpdateCheck.answer(UpdateCheck.Outcome.AVAILABLE) == R.string.update_available, "newer: Version X is available");
+    check(UpdateCheck.answer(UpdateCheck.Outcome.UP_TO_DATE) == R.string.update_latest, "up to date: You have the latest version");
+    check(UpdateCheck.answer(UpdateCheck.Outcome.NO_RELEASE) == R.string.update_no_release, "none: No release is published yet");
+    check(UpdateCheck.answer(UpdateCheck.Outcome.OFFLINE) == R.string.update_offline, "offline: Couldn't reach GitHub");
+    check(UpdateCheck.answer(UpdateCheck.Outcome.FAILED) == R.string.update_failed, "failed: GitHub didn't answer with a release");
+
+    // The notification ask: the sentence first, Android's question only from its Continue.
+    MapStore askStore = new MapStore();
+    UpdateCheck.Ask ask = new UpdateCheck.Ask(askStore);
+    check(!ask.continued(), "no sentence showing: Continue can't bring up Android's question");
+    check(ask.switchedOn(true, true) == UpdateCheck.Shown.NOTHING && !ask.continued(),
+        "notifications already show: no sentence, no question");
+    check(ask.switchedOn(false, true) == UpdateCheck.Shown.ASK && ask.asking(), "notifications off and Android asks: the sentence");
+    check(ask.continued() && !ask.asking(), "Continue: Android's question, and the sentence goes");
+    check(!ask.continued(), "a second Continue asks nothing");
+    ask.switchedOn(false, true);
+    ask.notNow();
+    check(!ask.asking() && !ask.continued(), "Not now: the sentence goes and nothing is asked");
+    check(ask.offNote(true, false) && UpdateCheck.noteAction(true) == R.string.allow_notifications,
+        "after Not now, while Android still asks: the note, with Allow notifications");
+    check(ask.switchedOn(false, true) == UpdateCheck.Shown.ASK, "turning the switch on again asks again");
+    ask.switchedOff();
+    check(!ask.asking() && !ask.continued(), "switching off takes the sentence away");
+    check(ask.switchedOn(false, false) == UpdateCheck.Shown.OFF_NOTE && !ask.continued(),
+        "refused for good: the note with Open Settings, never Android's question");
+    check(ask.offNote(true, false) && UpdateCheck.noteAction(false) == R.string.open_settings,
+        "refused for good: the note, with exactly Open Settings");
+    check(!ask.offNote(false, false), "and not with the switch off");
+    check(!ask.offNote(true, true), "nor once notifications show again");
+
+    // The note covers every way the weekly check would otherwise silently never run.
+    UpdateCheck.Ask gap = new UpdateCheck.Ask(new MapStore());
+    gap.switchedOn(false, true);
+    check(!gap.offNote(true, false), "while the sentence shows, no note under it");
+    check(gap.continued(), "Continue brings up Android's question");
+    // "Don't allow" once: Android would still ask.
+    check(gap.offNote(true, false) && UpdateCheck.noteAction(true) == R.string.allow_notifications,
+        "a single refusal: the note, with Allow notifications (Android's question directly)");
+    // Allowing from the note: notifications show, the note goes.
+    check(!gap.offNote(true, true), "allowing clears the note");
+    // Turned off later in Android's settings (granted, so Android won't ask): Open Settings.
+    check(gap.offNote(true, UpdateCheck.canNotify(true, false, null)) && UpdateCheck.noteAction(false) == R.string.open_settings,
+        "notifications turned off later in Android's settings: the note, with Open Settings");
+    String settings = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
+    String shows = PermissionsTest.body(settings, "private boolean notificationsShow()");
+    check(shows.contains("areNotificationsEnabled()") && !shows.contains("getNotificationChannel") && !shows.contains("canNotify"),
+        "the note reads app-level notifications only: a blocked App updates channel alone shows no note (rule 35)");
+    UpdateCheck.Ask nn = new UpdateCheck.Ask(new MapStore());
+    nn.switchedOn(false, true);
+    nn.notNow();
+    check(nn.offNote(true, false) && UpdateCheck.noteAction(true) == R.string.allow_notifications,
+        "Not now: the note, with Allow notifications");
+
+    // The message bar's time (rule 35): 6 s plain, 10 s with an action, each through Android's
+    // recommended timeout.
+    check(UpdateCheck.barMillis(false, null) == 6_000, "a plain answer stays up 6 seconds");
+    check(UpdateCheck.barMillis(true, null) == 10_000, "an answer with View release stays up 10 seconds");
+    int[][] askedFor = new int[1][];
+    UpdateCheck.Recommended slower = (base, action) -> {
+      askedFor[0] = new int[] {base, action ? 1 : 0};
+      return base * 3;
+    };
+    check(UpdateCheck.barMillis(false, slower) == 18_000 && askedFor[0][0] == 6_000 && askedFor[0][1] == 0,
+        "plain: 6 seconds passed through the recommended timeout (a person who asked for more time gets it)");
+    check(UpdateCheck.barMillis(true, slower) == 30_000 && askedFor[0][0] == 10_000 && askedFor[0][1] == 1,
+        "with an action: 10 seconds passed through, as content with controls");
+    String bar = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/MessageBar.java"));
+    check(bar.contains("UpdateCheck.barMillis(") && bar.contains("getRecommendedTimeoutMillis(") && bar.contains("bar.hasFocus()"),
+        "the bar takes its time from barMillis and waits while a control in it has focus");
+
+    // The weekly job: needs a network, every 7 days, and never runs right after the switch goes on.
+    String jobTiming = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/UpdateJob.java"));
+    check(jobTiming.contains(".setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)"), "the weekly job requires a network connection");
+    check(jobTiming.contains("pending.isPersisted() && pending.getFlexMillis() == FLEX_MS"),
+        "a pending job counts as current only when persisted and windowed, so older ones are replaced");
+    check(jobTiming.contains(".setPeriodic(WEEK_MS, FLEX_MS)") && jobTiming.contains("7L * 24 * 60 * 60 * 1000")
+        && jobTiming.contains("FLEX_MS = 24L * 60 * 60 * 1000"),
+        "periodic at 7 days with a 1-day window at the week's end: the first run is no sooner than 6 days after the switch goes on");
+    String settingsSrc = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
+    String flip = PermissionsTest.body(settingsSrc, "private void switchWeekly(boolean on)");
+    check(!flip.contains("UpdateCheck.check(") && !flip.contains("checkForUpdates"), "turning the switch on runs no check at once");
+
+    // Scheduling at app start never throws: a scheduler that throws is caught and handed back to log.
+    final class FakeJobs implements UpdateCheck.Jobs {
+      Boolean pending;
+      boolean throwing;
+      int scheduled, cancelled;
+
+      @Override
+      public Boolean pendingCurrent() {
+        if (throwing) throw new IllegalStateException("the scheduler refused");
+        return pending;
+      }
+
+      @Override
+      public void schedule() {
+        if (throwing) throw new IllegalArgumentException("too many jobs");
+        scheduled++;
+      }
+
+      @Override
+      public void cancel() {
+        if (throwing) throw new SecurityException("no");
+        cancelled++;
+      }
+    }
+    FakeJobs jobs = new FakeJobs();
+    check(UpdateCheck.syncJobs(true, jobs) == null && jobs.scheduled == 1, "switch on, no job: scheduled");
+    jobs.pending = Boolean.TRUE;
+    check(UpdateCheck.syncJobs(true, jobs) == null && jobs.scheduled == 1, "a current job waiting: kept (the week keeps counting)");
+    jobs.pending = Boolean.FALSE;
+    check(UpdateCheck.syncJobs(true, jobs) == null && jobs.scheduled == 2, "a job left by 0.3.1 (not persisted, no end-of-week window): replaced once");
+    check(UpdateCheck.syncJobs(false, jobs) == null && jobs.cancelled == 1, "switch off: cancelled");
+    jobs.throwing = true;
+    RuntimeException e1 = UpdateCheck.syncJobs(true, jobs), e2 = UpdateCheck.syncJobs(false, jobs);
+    check(e1 instanceof IllegalStateException && e2 instanceof SecurityException,
+        "a scheduler that throws: caught, handed back to log, never thrown at app start");
+    String jobCode = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/UpdateJob.java"));
+    check(jobCode.contains("UpdateCheck.syncJobs(") && jobCode.contains("failed.getClass().getSimpleName()") && !jobCode.contains("failed.getMessage()"),
+        "UpdateJob.sync goes through syncJobs and logs only the error's kind");
+
+
+    // The sentence left unanswered: the switch turned on, then Settings left without Not now or
+    // Continue. The next visit shows it again while Android would still ask.
+    MapStore left = new MapStore();
+    new UpdateCheck.Ask(left).switchedOn(false, true);
+    UpdateCheck.Ask next = new UpdateCheck.Ask(left);
+    next.resume(true, true);
+    check(next.asking(), "left unanswered: the next visit shows the sentence again");
+    check(next.continued(), "and its Continue brings up Android's question");
+    UpdateCheck.Ask after = new UpdateCheck.Ask(left);
+    after.resume(true, true);
+    check(!after.asking(), "once answered with Continue, the next visit doesn't show it");
+    new UpdateCheck.Ask(left).switchedOn(false, true);
+    UpdateCheck.Ask notNowNext = new UpdateCheck.Ask(left);
+    notNowNext.resume(true, true);
+    notNowNext.notNow();
+    UpdateCheck.Ask afterNotNow = new UpdateCheck.Ask(left);
+    afterNotNow.resume(true, true);
+    check(!afterNotNow.asking(), "once answered with Not now, the next visit doesn't show it");
+    new UpdateCheck.Ask(left).switchedOn(false, true);
+    UpdateCheck.Ask refused = new UpdateCheck.Ask(left);
+    refused.resume(true, false);
+    check(!refused.asking() && !refused.continued(), "left unanswered but Android no longer asks: no sentence, no question");
+    UpdateCheck.Ask later = new UpdateCheck.Ask(left);
+    later.resume(true, true);
+    check(!later.asking(), "and it stays answered after that");
+    new UpdateCheck.Ask(left).switchedOn(false, true);
+    UpdateCheck.Ask off = new UpdateCheck.Ask(left);
+    off.resume(false, true);
+    check(!off.asking(), "left unanswered but the switch is off now: no sentence");
+    check(!new UpdateCheck.Ask(new MapStore()).asking(), "a fresh install shows no sentence");
+
+    // The App updates channel blocked on its own: the weekly job can't notify, so (weeklyRun
+    // above) it asks GitHub nothing and records no version as announced.
+    check(UpdateCheck.canNotify(true, true, null), "permission, notifications on, channel not made yet: can notify");
+    check(UpdateCheck.canNotify(true, true, 2), "channel at low importance: can notify");
+    check(!UpdateCheck.canNotify(true, true, UpdateCheck.IMPORTANCE_NONE), "only the App updates channel blocked: can't notify");
+    check(!UpdateCheck.canNotify(false, true, null) && !UpdateCheck.canNotify(true, false, null),
+        "no permission, or Driveway's notifications off: can't notify");
+    MapStore blocked = new MapStore();
+    UpdateCheck.setWeekly(blocked, true);
+    int[] blockedCalls = {0};
+    String r0 = UpdateCheck.weeklyRun(blocked, UpdateCheck.canNotify(true, true, UpdateCheck.IMPORTANCE_NONE), () -> {
+      blockedCalls[0]++;
+      return new UpdateCheck.Result(UpdateCheck.Outcome.AVAILABLE, "0.3.0");
+    });
+    check(r0 == null && blockedCalls[0] == 0 && blocked.get(UpdateCheck.KEY_ANNOUNCED) == null,
+        "channel blocked: no request, and no version recorded as announced");
+    String jobSrc = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/UpdateJob.java"));
+    check(jobSrc.contains("UpdateCheck.canNotify(") && jobSrc.contains("getNotificationChannel(CHANNEL)"),
+        "the weekly job reads the App updates channel through canNotify");
+
     // The check, against a stand-in for GitHub.
     try (FakeGitHub gh = new FakeGitHub()) {
       UpdateCheck.Result r = gh.answer(200, release("v0.3.0"), "0.2.13");
@@ -139,6 +367,30 @@ public final class UpdateCheckTest {
       while (big.length() < (2 << 20)) big.append("xxxxxxxxxxxxxxxx");
       check(gh.answer(200, big.append("\"}").toString(), "0.2.13").outcome == UpdateCheck.Outcome.FAILED,
           "an answer too large to be a release: failed");
+      StringBuilder over = new StringBuilder("{\"tag_name\":\"v9.0.0\",\"body\":\"");
+      while (over.length() <= UpdateCheck.MAX_BODY) over.append("xxxxxxxxxxxxxxxx");
+      check(gh.answer(200, over.append("\"}").toString(), "0.2.13").outcome == UpdateCheck.Outcome.FAILED,
+          "an answer just over 64 KB: failed");
+
+      // No redirect is followed: the request reaches only the one fixed address.
+      int before = gh.requests.size();
+      gh.location = gh.base() + "/elsewhere";
+      check(gh.answer(302, "", "0.2.13").outcome == UpdateCheck.Outcome.FAILED && gh.requests.size() == before + 1,
+          "a redirect: failed, and not followed (one request)");
+      check(gh.answer(301, "", "0.2.13").outcome == UpdateCheck.Outcome.FAILED && gh.requests.size() == before + 2,
+          "a permanent redirect: failed, not followed");
+      gh.location = null;
+
+      // Bounded in time: an answer that drips in slower than the whole check's limit fails.
+      gh.code = 200;
+      gh.body = release("v0.3.0") + "                                                            ";
+      gh.dripMs = 40;
+      long t0 = System.currentTimeMillis();
+      UpdateCheck.Result slow = UpdateCheck.check("0.2.13", gh.base(), 500);
+      long took = System.currentTimeMillis() - t0;
+      check(slow.outcome == UpdateCheck.Outcome.FAILED && took < 2_000,
+          "an answer that drips in past the limit: failed, within the limit (" + took + " ms)");
+      gh.dripMs = 0;
     }
     int closed;
     try (ServerSocket ss = new ServerSocket(0)) {

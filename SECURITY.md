@@ -118,12 +118,16 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
     `MANAGE_DOCUMENTS`, which only Android's documents UI holds, so other apps reach a server only
     through a file the person picks there; a document id never reaches outside the server's own
     folder.
-  The weekly update job also requires `BIND_JOB_SERVICE`, so only the system can start it.
+  The weekly update job also requires `BIND_JOB_SERVICE`, so only the system can start it. It
+  is persisted across a device restart, which is what `RECEIVE_BOOT_COMPLETED` is for; there is no
+  boot receiver, and with the weekly switch off no job exists.
 - **Saves** (`Uploads.java`, `engine/upload.go`): a file on the server is replaced only by a
   complete upload; on NFS the temporary file is owner-only while it uploads (`engine/nfs`).
-- **The update check** (`UpdateCheck.java`): one request to GitHub's public API with no
-  identifiers; the page it opens is fixed in the app, never taken from the answer; nothing is
-  downloaded or installed.
+- **The update check** (`UpdateCheck.java`): one GET to GitHub's public latest-release address
+  with no identifiers. It follows no redirect, reads at most 64 KB within 30 seconds, and takes
+  only the version tag from the answer. The page "View release" opens is fixed in the app, never
+  taken from the answer, and opens only when the person selects it. Nothing is downloaded or
+  installed. The weekly job asks nothing in a week when a notification couldn't be shown.
 - **The test harness** (`src-debug/`) exists only in debug builds and answers only adb (its
   receiver requires `android.permission.DUMP`). A release build that contains it is a bug.
 

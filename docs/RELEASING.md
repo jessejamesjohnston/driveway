@@ -97,7 +97,7 @@ is used whatever the key's alias; if yours holds several, name one with `DRIVEWA
    `scripts/release.sh --verify <apk>` runs the checks on any APK (without the commit comparison).
 7. **Try the release build.** Install the APK on an emulator with no debug build of Driveway, add
    a server, open it in Files, save a file to it, and open Settings, About, Open-source notices
-   and Check for updates.
+   and Check for updates (the answer appears in the message bar at the bottom).
 8. **Publish.** Create the release as a draft from the tag, attach the APK and `SHA256SUMS`,
    paste the changelog section and the certificate SHA-256 into the notes, then publish:
 

@@ -231,7 +231,6 @@
   <string name="allow_nearby">Allow Nearby devices</string>
   <string name="ask_nearby_why">Next, Android asks whether Driveway may use Nearby devices to find and open servers on your local network. Without it, those can\'t be found or opened, but servers you reach over the internet still work.</string>
   <string name="ask_notifications_why">Next, Android asks whether Driveway may send notifications, to tell you when a save didn\'t reach the server. Without them, you\'ll see it only on the server\'s card in Driveway.</string>
-  <string name="ask_notifications_weekly_why">Next, Android asks whether Driveway may send notifications, so the weekly check can tell you a new version is out. Without them, you\'ll see it only by choosing Check for updates.</string>
   <string name="continue_">Continue</string>
   <string name="not_now">Not now</string>
   <string name="allow_notifications">Allow notifications</string>
@@ -273,21 +272,27 @@
   <string name="licenses_sub">The open-source software Driveway is built with</string>
   <string name="license">License</string>
   <string name="license_sub">Apache License 2.0</string>
-  <!-- Update check: asks GitHub for the latest release, downloads nothing. -->
+  <!-- The updates row (rule 35 as one two-target row): selecting the row checks now; its switch checks weekly.
+       The answer goes to the message bar; the row's line never becomes it. Asks GitHub for the latest release, downloads nothing. -->
   <string name="update_check">Check for updates</string>
-  <string name="update_check_sub">Asks GitHub for the latest release</string>
+  <string name="update_weekly">Check weekly</string>
+  <string name="update_idle_off">Select to check now. The switch checks weekly.</string>
+  <string name="update_idle_on">Checks weekly. Select to check now.</string>
   <string name="update_checking">Checking GitHub…</string>
-  <string name="update_available">Driveway %1$s is available</string>
+  <string name="update_available">Version %1$s is available</string>
+  <string name="update_view_release">View release</string>
   <string name="update_latest">You have the latest version</string>
   <string name="update_no_release">No release is published yet</string>
   <string name="update_offline">Couldn\'t reach GitHub. Check your connection and try again.</string>
   <string name="update_failed">GitHub didn\'t answer with a release. Try again later.</string>
-  <string name="update_weekly">Check weekly</string>
-  <string name="update_weekly_sub">Asks GitHub once a week and notifies you when a newer version is out. Sends nothing about you or this device.</string>
+  <string name="update_ask">Driveway tells you about a new version with a notification. Allow notifications so it can show.</string>
+  <string name="update_notifications_off">Notifications are off, so a new version won\'t be announced</string>
+  <string name="close">Close</string>
   <string name="on">On</string>
   <string name="off">Off</string>
   <string name="update_channel">App updates</string>
-  <string name="update_notification_text">Tap to open the release page on GitHub</string>
+  <string name="update_notification_title">Driveway %1$s is available</string>
+  <string name="update_notification_text">Opens the release page on GitHub</string>
   <string name="copyright">Copyright © 2026 Jesse Johnston. Published by Merriment Labs.</string>
   <string name="no_browser_title">No browser</string>
   <string name="no_browser">This device has no app to open %1$s</string>
