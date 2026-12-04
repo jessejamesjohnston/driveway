@@ -110,7 +110,8 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
 - **SFTP host keys** (`engine/ssh.go`): a server's key is pinned on first use, after the person
   checks its fingerprint; a different key is refused.
 - **What other apps can reach.** The release build's manifest exports three components; everything
-  else (the other screens, both services, the notification receiver) is `exported="false"`.
+  else (the other screens, both services, the notification receiver, and the receiver that
+  reschedules the weekly update job after an update) is `exported="false"`.
   - `MainActivity`: the launcher screen. It reads nothing from the intent that opens it.
   - `ReturnActivity`: opened by the `driveway://signin` link on the page a browser sign-in comes
     back to. It reads nothing from the link: it closes, or opens the server list.
@@ -120,7 +121,9 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
     folder.
   The weekly update job also requires `BIND_JOB_SERVICE`, so only the system can start it. It
   is persisted across a device restart, which is what `RECEIVE_BOOT_COMPLETED` is for; there is no
-  boot receiver, and with the weekly switch off no job exists.
+  boot receiver, and with the weekly switch off no job exists. After an update,
+  `UpdateReschedule` (not exported; Android sends `MY_PACKAGE_REPLACED` only to the updated app)
+  puts the job in line with the switch, asking GitHub nothing.
 - **Saves** (`Uploads.java`, `engine/upload.go`): a file on the server is replaced only by a
   complete upload; on NFS the temporary file is owner-only while it uploads (`engine/nfs`).
 - **The update check** (`UpdateCheck.java`): one GET to GitHub's public latest-release address

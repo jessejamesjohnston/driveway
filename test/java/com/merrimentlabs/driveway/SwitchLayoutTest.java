@@ -90,10 +90,13 @@ public final class SwitchLayoutTest {
         "the trailing icon's ink ends at x=" + ink + " of " + SwitchSpec.VIEWPORT + " (SwitchSpec says " + SwitchSpec.TRAILING_INK_END + ")");
     check(icon.contains("android:viewportWidth=\"960\""), "in a 960-unit viewport");
 
-    // The rows the switch lines up with: their trailing icon is Ui.external, 20dp, at the card
-    // row's 8dp end padding.
+    // The rows the switch lines up with: their trailing icon is Ui.external, laid out by cardRow at
+    // its own size (the vector's 24dp), at the card row's 8dp end padding.
     String ui = Files.readString(Path.of("src/com/merrimentlabs/driveway/Ui.java"));
-    check(ui.contains("icon(c, R.drawable.ic_open_in_new, R.color.muted, 20)"), "the trailing icon is 20dp (SwitchSpec.TRAILING_ICON)");
+    String cardRow = PermissionsTest.body(ui, "static LinearLayout cardRow(");
+    check(cardRow.contains("LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,"),
+        "cardRow lays a trailing view out at its own size");
+    check(icon.contains("android:width=\"24dp\"") && SwitchSpec.TRAILING_ICON == 24, "so the trailing icon's box is its vector's 24dp (SwitchSpec.TRAILING_ICON)");
     check(ui.contains("dp(c, trail != null ? 8 : 16)"), "a card row with a trailing view has an 8dp end padding (SwitchSpec.ROW_END_PADDING)");
 
     // Drawn edges, measured from the row's end, in dp.
@@ -133,17 +136,25 @@ public final class SwitchLayoutTest {
         "M3Switch reads the layout direction for the thumb (the halo and pressed thumb are drawn at the same center)");
     // Right to left, alignment: the row mirrors (an end margin and end padding become left), so
     // the switch's drawn start edge sits at ROW_END_PADDING + endMargin from the row's left. The
-    // icon's glyph isn't mirrored, so its ink on that side is its ink start.
-    float[] inkX = inkX(pd.group(1));
-    check(!icon.contains("autoMirrored=\"true\""), "the trailing icon isn't mirrored in right to left");
-    check(Math.abs(inkX[0] - SwitchSpec.TRAILING_INK_START) < 0.5f, "its ink starts at x=" + inkX[0] + " (SwitchSpec says " + SwitchSpec.TRAILING_INK_START + ")");
-    float iconInkFromLeft = SwitchSpec.ROW_END_PADDING + SwitchSpec.TRAILING_ICON * inkX[0] / SwitchSpec.VIEWPORT;
+    // icons mirror too (autoMirrored), so their ink at the left is their mirrored ink end.
+    String chevron = Files.readString(Path.of("res/drawable/ic_chevron_right.xml"));
+    check(icon.contains("android:autoMirrored=\"true\"") && chevron.contains("android:autoMirrored=\"true\""),
+        "right to left: the open-in-browser arrow and the chevron mirror to point the reading direction");
+    float iconInkFromLeft = SwitchSpec.ROW_END_PADDING + SwitchSpec.TRAILING_ICON * (SwitchSpec.VIEWPORT - ink) / SwitchSpec.VIEWPORT;
     float switchInkFromLeft = SwitchSpec.ROW_END_PADDING + SwitchSpec.endMargin() + track[0];
     check(Math.abs(iconInkFromLeft - switchInkFromLeft) < 0.25f,
         "right to left: the switch's drawn start (" + switchInkFromLeft + "dp from the row's left) meets the icons' ink (" + iconInkFromLeft + "dp)");
     check(Math.abs(SwitchSpec.trailingInkInsetRtl() - SwitchSpec.endMargin()) < 0.25f, "one margin serves both directions");
     check(settings.contains("sl.setMarginEnd(") && settings.contains("r.setPaddingRelative(0, 0, Ui.dp(this, SwitchSpec.ROW_END_PADDING), 0)"),
         "the switch's margin and the row's padding are relative, so they mirror");
+    // The chevron (Open-source notices) aligns by its BOX with the other trailing icons' boxes, as
+    // in the other apps; only the switch aligns by drawn edge with the open-in-browser icons.
+    String chevronFn = PermissionsTest.body(ui, "static ImageView chevron(");
+    check(chevronFn.contains("icon(c, R.drawable.ic_chevron_right, R.color.muted, 24)") && !chevronFn.contains("Margin"),
+        "the chevron is a plain 24dp icon with no margin of its own");
+    check(chevron.contains("android:width=\"24dp\"") && SwitchSpec.CHEVRON == SwitchSpec.TRAILING_ICON,
+        "its box is the same 24dp as the open-in-browser icon's");
+    check(!cardRow.contains("getMarginEnd"), "cardRow places every trailing view at the row's end padding, so the boxes share one end edge (and mirror)");
     check(SwitchSpec.VIEW_HEIGHT >= 48 && SwitchSpec.VIEW_WIDTH >= 48, "a 48dp touch target");
     check(sw.contains("getAccessibilityClassName") && sw.contains("setCheckable(true)") && sw.contains("setStateDescription("),
         "it reports itself as a switch with its on or off state");

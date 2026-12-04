@@ -251,6 +251,34 @@ public final class UpdateCheckTest {
     String flip = PermissionsTest.body(settingsSrc, "private void switchWeekly(boolean on)");
     check(!flip.contains("UpdateCheck.check(") && !flip.contains("checkForUpdates"), "turning the switch on runs no check at once");
 
+    // Keyboard: while the bar shows, its controls are the next Tab stops after the row, before the
+    // switch and the rows below.
+    int row = 1, release = 2, close = 3, sw = 4;
+    int[][] withAction = FocusChain.links(row, new int[] {release, close}, sw);
+    check(java.util.Arrays.deepEquals(withAction, new int[][] {{row, release}, {release, close}, {close, sw}}),
+        "Tab with View release: the row, View release, Close, then the switch");
+    int[][] plain = FocusChain.links(row, new int[] {close}, sw);
+    check(java.util.Arrays.deepEquals(plain, new int[][] {{row, close}, {close, sw}}), "Tab with a plain answer: the row, Close, then the switch");
+    String barSrc = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/MessageBar.java"));
+    String showSrc = PermissionsTest.body(barSrc, "  void show(");
+    String dismissSrc = PermissionsTest.body(barSrc, "  void dismiss()");
+    check(showSrc.contains("FocusChain.links(") && showSrc.contains("setNextFocusForwardId(link[1])"), "the bar sets that order when it shows");
+    check(!showSrc.contains("requestFocus"), "the bar never takes focus when it appears");
+    check(dismissSrc.contains("before.setNextFocusForwardId(View.NO_ID)") && dismissSrc.contains("if (hadFocus && before != null) before.requestFocus()")
+        && dismissSrc.indexOf("requestFocus") < dismissSrc.indexOf("slot.removeView"),
+        "closing it restores the order, and focus on it goes back to the row before it goes");
+    String settingsBar = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
+    check(settingsBar.contains("messages.between(check, weekly)"), "in Settings the bar sits between Check for updates and the switch");
+
+    // After an update, the weekly job is put in line with the switch (a job left by 0.3.1 is
+    // replaced then, as in the sibling apps), by a receiver other apps can't reach.
+    String manifestSrc = java.nio.file.Files.readString(java.nio.file.Path.of("AndroidManifest.xml"));
+    java.util.regex.Matcher rcv = java.util.regex.Pattern.compile("<receiver\\s+android:name=\"\\.UpdateReschedule\"\\s+android:exported=\"false\">\\s*<intent-filter>\\s*<action android:name=\"android\\.intent\\.action\\.MY_PACKAGE_REPLACED\" />").matcher(manifestSrc);
+    check(rcv.find(), "UpdateReschedule receives MY_PACKAGE_REPLACED and is not exported");
+    String resched = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/UpdateReschedule.java"));
+    check(resched.contains("Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())") && resched.contains("UpdateJob.sync(c)")
+        && !resched.contains("UpdateCheck.check("), "it reschedules through UpdateJob.sync (which replaces an old job) and asks GitHub nothing");
+
     // Scheduling at app start never throws: a scheduler that throws is caught and handed back to log.
     final class FakeJobs implements UpdateCheck.Jobs {
       Boolean pending;

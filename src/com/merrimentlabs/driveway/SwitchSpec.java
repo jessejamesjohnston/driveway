@@ -8,8 +8,9 @@ package com.merrimentlabs.driveway;
  * (SwitchLayoutTest) checks what is drawn, not only the view's box.
  *
  * <p>Placement (consistency rule 35): the switch's DRAWN end edge meets the other rows' trailing
- * icons' drawn edge. Those icons (Ui.external) are 20dp boxes at a card row's 8dp end padding, and
- * the glyph's ink stops short of its box; the switch's end margin is that gap.
+ * icons' drawn edge. Those icons (Ui.external) are 24dp boxes at a card row's 8dp end padding, and
+ * the glyph's ink stops 3dp short of its box; the switch's end margin is that gap. The chevron
+ * aligns by its box, not its ink (see CHEVRON).
  */
 final class SwitchSpec {
   private SwitchSpec() {}
@@ -23,10 +24,22 @@ final class SwitchSpec {
 
   /** A card row's end padding when it has a trailing view (Ui.cardRow), shared by the updates row. */
   static final float ROW_END_PADDING = 8;
-  /** The trailing "opens in browser" icon's box (Ui.external). */
-  static final float TRAILING_ICON = 20;
+  /**
+   * The trailing "opens in browser" icon's box (Ui.external). Ui.cardRow lays a trailing view out
+   * at its own size, so the box is the vector's intrinsic 24dp (the 20 Ui.external asks for is
+   * replaced).
+   */
+  static final float TRAILING_ICON = 24;
   /** Where the ic_open_in_new glyph's ink ends, in its 960-unit viewport (its path's largest x). */
   static final float TRAILING_INK_END = 840, VIEWPORT = 960;
+
+  /**
+   * The "opens a page" chevron (Ui.chevron): a 24dp box on the same end edge as the other trailing
+   * icons' boxes, as in the other Merriment Labs apps. Its narrower glyph ends further in; that gap
+   * is the glyph's shape and is left alone (aligning ink across different glyphs would put
+   * Driveway out of line with the family).
+   */
+  static final float CHEVRON = 24;
 
   /** The gap between the trailing icon's box end and its ink. */
   static float trailingInkInset() {
@@ -62,14 +75,12 @@ final class SwitchSpec {
     return left + (right - left) * (rtl ? 1 - position : position);
   }
 
-  /** Where the trailing icon's ink ends on the side facing the switch, in its 960-unit viewport. */
-  static final float TRAILING_INK_START = 120;
-
   /**
-   * In a right-to-left layout the row mirrors: the trailing icon sits at the left, and its glyph
-   * isn't mirrored (no autoMirrored), so the gap to its ink on that side is its ink start.
+   * In a right-to-left layout the row mirrors, and so do the trailing icons (autoMirrored: the
+   * arrow and the chevron point the reading direction), so the gap to their ink at the left is
+   * the same as at the right.
    */
   static float trailingInkInsetRtl() {
-    return TRAILING_ICON * TRAILING_INK_START / VIEWPORT;
+    return trailingInkInset();
   }
 }

@@ -30,6 +30,27 @@ final class PermissionWhy {
   }
 
   /**
+   * Whether Android's answer to the app's own request means refused for good (consistency rule
+   * 18: recorded from the answer, never guessed): not granted, Android no longer offers a
+   * rationale, and either it offered one just before (the second "Don't allow") or the app had
+   * asked before (Android answered without showing anything, since a refusal already stood). A
+   * first question dismissed (Back, or tapping outside) is not a refusal for good.
+   */
+  static boolean refusedForGood(boolean granted, boolean askedBefore, boolean rationaleBefore, boolean rationaleAfter) {
+    return !granted && !rationaleAfter && (rationaleBefore || askedBefore);
+  }
+
+  /**
+   * Whether Android would show its dialog for a permission: unless it was refused for good (as
+   * recorded) and Android still offers no rationale. Having asked before is not enough: a single
+   * refusal, a dismissed first question, or a permission allowed and later taken back (in
+   * Android's settings, or by its reset for unused apps) all still let Android ask.
+   */
+  static boolean androidWillAsk(boolean refusedForGood, boolean rationaleNow) {
+    return !(refusedForGood && !rationaleNow);
+  }
+
+  /**
    * Where Not now is remembered: per permission and per reason, so putting off one sentence never
    * hides another.
    */

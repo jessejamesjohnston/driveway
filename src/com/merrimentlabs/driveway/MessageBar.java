@@ -22,6 +22,9 @@ import android.widget.TextView;
  *       action" setting): from 6 seconds, or 10 with an action (rule 35, UpdateCheck.barMillis).
  *   <li>It is announced to screen readers when it appears.
  *   <li>Its action and its Close button take keyboard focus, and it stays while either has it.
+ *   <li>It never takes focus when it appears. Its controls are the next Tab stops after the view
+ *       that asked ({@link #between}), before the one after it (FocusChain); when it closes while
+ *       one of them has focus, focus goes back to the view that asked.
  * </ul>
  */
 final class MessageBar {
@@ -29,6 +32,7 @@ final class MessageBar {
   private final LinearLayout slot;
   private View showing;
   private final Runnable timeout = this::dismiss;
+  private View before, after;
 
   /** The bar lives in page's pinned slot, which it shows plain (no card strip, no hairline). */
   MessageBar(Ui.Page page) {
@@ -37,6 +41,17 @@ final class MessageBar {
     View strip = (View) slot.getParent();
     strip.setBackground(null);
     if (strip instanceof ViewGroup && ((ViewGroup) strip).getChildCount() > 1) ((ViewGroup) strip).getChildAt(0).setVisibility(View.GONE);
+  }
+
+  /** The view whose answer the bar shows (it comes before the bar for Tab), and the one after the bar. */
+  void between(View before, View after) {
+    this.before = before;
+    this.after = after;
+  }
+
+  private static int id(View v) {
+    if (v.getId() == View.NO_ID) v.setId(View.generateViewId());
+    return v.getId();
   }
 
   /** Shows text, with an action button when actionLabel and action are given (pressing it also closes the bar). */
@@ -74,12 +89,30 @@ final class MessageBar {
     for (int i = 1; i < bar.getChildCount(); i++) bar.getChildAt(i).setOnFocusChangeListener(focus);
     slot.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     showing = bar;
+    if (before != null && after != null) {
+      int[] controls = new int[bar.getChildCount() - 1];
+      for (int i = 1; i < bar.getChildCount(); i++) controls[i - 1] = id(bar.getChildAt(i));
+      for (int[] link : FocusChain.links(id(before), controls, id(after))) {
+        View from = slot.getRootView().findViewById(link[0]);
+        if (from != null) from.setNextFocusForwardId(link[1]);
+      }
+      // A screen reader reads it in the same place.
+      bar.setAccessibilityTraversalAfter(before.getId());
+      after.setAccessibilityTraversalAfter(id(bar));
+    }
     bar.postDelayed(timeout, ms);
   }
 
   void dismiss() {
     if (showing == null) return;
     showing.removeCallbacks(timeout);
+    boolean hadFocus = showing.hasFocus();
+    if (before != null && after != null) {
+      before.setNextFocusForwardId(View.NO_ID);
+      after.setAccessibilityTraversalAfter(View.NO_ID);
+    }
+    // Focus on the bar goes back to the view that asked, never lost to the top of the page.
+    if (hadFocus && before != null) before.requestFocus();
     slot.removeView(showing);
     showing = null;
   }

@@ -151,7 +151,7 @@ PY
     DRIVEWAY_REDACT_GEN_JSON=../$JT/redact_generated.json \
     go test -count=1 -run '^(TestBackendsJSON|TestAddressVerdictsJSON|TestRedactGenJSON)$' . >/dev/null) || return 1
   javac --release 17 -Xlint:all -Werror -encoding UTF-8 -cp "$C/android-37.jar" -d $JT/classes \
-    src/com/merrimentlabs/driveway/{NewLabels,Kinds,Errors,Logs,UpdateCheck,SwitchSpec,Links,PermissionWhy,FullSaves,Reveal,GridRows,HomeLayout,FieldOrder,FlowLines,IdentityState}.java $JT/gen/R.java \
+    src/com/merrimentlabs/driveway/{NewLabels,Kinds,Errors,Logs,UpdateCheck,SwitchSpec,FocusChain,Links,PermissionWhy,FullSaves,Reveal,GridRows,HomeLayout,FieldOrder,FlowLines,IdentityState}.java $JT/gen/R.java \
     $(find test/java test/stubs -name '*.java') || return 1
   for t in NewLabelsTest KindsTest ErrorsTest LogsTest UpdateCheckTest StringStyleTest LinksTest PermissionsTest FullSavesTest RefusalLineTest RevealTest GridRowsTest PinActionsTest FieldOrderTest FlowLinesTest IdentityStateTest BarEndsTest SwitchLayoutTest; do
     java ${1:+"$1"} -Ddriveway.backends=$JT/backends.json -Ddriveway.verdicts=$JT/verdicts.json \

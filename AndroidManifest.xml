@@ -127,5 +127,15 @@
     <receiver
         android:name=".RetryReceiver"
         android:exported="false" />
+
+    <!-- After an update, the weekly check's job is put in line with the switch (UpdateReschedule).
+         Not exported: Android sends MY_PACKAGE_REPLACED only to the app that was updated. -->
+    <receiver
+        android:name=".UpdateReschedule"
+        android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

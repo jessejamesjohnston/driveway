@@ -22,6 +22,20 @@ public final class PermissionsTest {
     if (!ok) failures++;
   }
 
+  private static final class MapStore implements UpdateCheck.Store {
+    final Map<String, String> m = new HashMap<>();
+
+    @Override
+    public String get(String key) {
+      return m.get(key);
+    }
+
+    @Override
+    public void put(String key, String value) {
+      m.put(key, value);
+    }
+  }
+
   /** The source of the method that starts with signature, through its closing brace at two spaces. */
   static String body(String source, String signature) {
     int at = source.indexOf(signature);
@@ -76,6 +90,61 @@ public final class PermissionsTest {
     // reached over the internet still work. Not "at home", which a server at work also is not.
     check(n.contains("local network") && n.contains("over the internet") && !n.contains("at home"),
         "Nearby devices: local servers can't be found or opened, internet ones still work: " + n);
+
+    // "Refused for good" is recorded from Android's answer to Driveway's own request (rule 18),
+    // never guessed from "asked before and no rationale now". Each case: what Android would do,
+    // what turning the weekly switch on shows, and the note's action.
+    // Never asked.
+    boolean refused = false;
+    check(PermissionWhy.androidWillAsk(refused, false), "never asked: Android would ask");
+    check(new UpdateCheck.Ask(new MapStore()).switchedOn(false, PermissionWhy.androidWillAsk(refused, false)) == UpdateCheck.Shown.ASK,
+        "never asked: the switch shows the sentence first");
+    // Refused once: asked for the first time, Don't allow; Android now offers a rationale.
+    refused = PermissionWhy.refusedForGood(false, false, false, true);
+    check(!refused && PermissionWhy.androidWillAsk(refused, true), "refused once: not for good, Android would still ask");
+    check(UpdateCheck.noteAction(PermissionWhy.androidWillAsk(refused, true)) == R.string.allow_notifications, "refused once: the note says Allow notifications");
+    // Refused twice: asked before, a rationale before, Don't allow again; the rationale is gone.
+    refused = PermissionWhy.refusedForGood(false, true, true, false);
+    check(refused && !PermissionWhy.androidWillAsk(refused, false), "refused twice: for good, Android won't ask");
+    check(UpdateCheck.noteAction(PermissionWhy.androidWillAsk(refused, false)) == R.string.open_settings, "refused twice: the note says Open Settings");
+    check(new UpdateCheck.Ask(new MapStore()).switchedOn(false, PermissionWhy.androidWillAsk(refused, false)) == UpdateCheck.Shown.OFF_NOTE,
+        "refused twice: the switch shows the note, no sentence");
+    // Already refused before this version kept a record: asked before, and Android answers at
+    // once without a dialog (no rationale before or after): for good from that answer.
+    check(PermissionWhy.refusedForGood(false, true, false, false), "an answer with no dialog, after asking before, is for good");
+    // Allowed, then taken back (in Android's settings, or its reset for unused apps).
+    refused = PermissionWhy.refusedForGood(true, false, false, false);
+    check(!refused && PermissionWhy.androidWillAsk(refused, false),
+        "allowed then taken back: no refusal recorded, so Android would ask (asked before and no rationale isn't enough)");
+    check(new UpdateCheck.Ask(new MapStore()).switchedOn(false, PermissionWhy.androidWillAsk(refused, false)) == UpdateCheck.Shown.ASK
+        && UpdateCheck.noteAction(PermissionWhy.androidWillAsk(refused, false)) == R.string.allow_notifications,
+        "allowed then taken back: the sentence when the switch goes on, and Allow notifications in the note");
+    // The first question dismissed with Back: denied, no rationale before or after, but nothing refused.
+    refused = PermissionWhy.refusedForGood(false, false, false, false);
+    check(!refused && PermissionWhy.androidWillAsk(refused, false), "first question dismissed with Back: not a refusal, Android would ask");
+    check(UpdateCheck.noteAction(PermissionWhy.androidWillAsk(refused, false)) == R.string.allow_notifications, "dismissed: the note says Allow notifications");
+    // Not now: Android was never asked.
+    UpdateCheck.Ask notNowAsk = new UpdateCheck.Ask(new MapStore());
+    notNowAsk.switchedOn(false, PermissionWhy.androidWillAsk(false, false));
+    notNowAsk.notNow();
+    check(notNowAsk.offNote(true, false) && UpdateCheck.noteAction(PermissionWhy.androidWillAsk(false, false)) == R.string.allow_notifications,
+        "Not now: the note, with Allow notifications");
+    check(!PermissionWhy.refusedForGood(true, true, true, false), "granted is never refused");
+
+    // Wiring: every request goes through Permissions.request (which notes what came before), every
+    // answer through recordAnswer, and canAsk reads the record (cleared once granted). This also
+    // serves the add-a-server asks (Nearby devices and notifications).
+    String permsSrc = Files.readString(Path.of("src/com/merrimentlabs/driveway/Permissions.java"));
+    String canAsk = body(permsSrc, "  static boolean canAsk(");
+    check(canAsk.contains("PermissionWhy.androidWillAsk(") && canAsk.contains("granted(a, p) && s.getBoolean(p + REFUSED, false)")
+        && !canAsk.contains("!asked(a).getBoolean(p, false) ||"), "canAsk reads the recorded answer, clears it once granted, and no longer guesses");
+    check(body(permsSrc, "  static void recordAnswer(").contains("PermissionWhy.refusedForGood("), "recordAnswer records from the answer");
+    for (String a : new String[] {"MainActivity", "ServerActivity", "SettingsActivity"}) {
+      String src = Files.readString(Path.of("src/com/merrimentlabs/driveway/" + a + ".java"));
+      check(body(src, "  public void onRequestPermissionsResult(").contains("Permissions.recordAnswer(this, permissions, results)"),
+          a + " records every answer");
+      check(!src.contains(".requestPermissions("), a + " asks only through Permissions.request");
+    }
 
     // Not now is remembered per permission.
     check(!PermissionWhy.putOffKey(nearby, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING)),

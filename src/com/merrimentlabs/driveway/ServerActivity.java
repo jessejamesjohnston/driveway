@@ -784,6 +784,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
 
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+    Permissions.recordAnswer(this, permissions, results);
     // A "Don't allow" in Android's dialog is the answer: nothing opens App
     // info after it (the buttons do that up front, only when Android
     // no longer shows its dialog).

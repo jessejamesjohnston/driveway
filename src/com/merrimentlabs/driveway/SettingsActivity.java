@@ -147,6 +147,8 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams.WRAP_CONTENT);
     sl.setMarginEnd(Math.round(SwitchSpec.endMargin() * getResources().getDisplayMetrics().density));
     r.addView(weekly, sl);
+    // While the message bar shows, its controls come right after this row for Tab, before the switch.
+    messages.between(check, weekly);
     return r;
   }
 
@@ -342,6 +344,7 @@ public final class SettingsActivity extends Activity {
 
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+    Permissions.recordAnswer(this, permissions, results);
     showPermissions();
     showUpdates();
   }

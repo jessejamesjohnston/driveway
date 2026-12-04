@@ -677,6 +677,7 @@ public final class MainActivity extends Activity {
 
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+    Permissions.recordAnswer(this, permissions, results);
     showPermissionState();
     // The banner's Allow asks for Nearby devices alone. Otherwise the next
     // permission, then the action goes ahead either way: without a

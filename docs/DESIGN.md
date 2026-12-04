@@ -75,9 +75,13 @@ report.pdf to Home server, 45% · 120 MB of 268 MB" (or "Saving 3 files").
 the first time; adding goes ahead either way. Every Allow button (the home
 banner, Settings, Look for servers, a failed check's Allow Nearby devices)
 shows Android's own dialog while Android still asks, and opens Driveway's App
-info page only once the permission was refused for good (twice): Android
-doesn't say beforehand which it will be, so Driveway notes what it has asked
-for (`Permissions`). A "Don't allow" in the dialog is the answer; App info
+info page only once the permission was refused for good. That is recorded
+from Android's answer to Driveway's own request (`Permissions.recordAnswer`,
+`PermissionWhy.refusedForGood`): a second "Don't allow", or Android answering
+without a dialog after Driveway had asked before. It is never guessed from
+"asked before", so a single refusal, a first question dismissed with Back, or
+a permission allowed and later taken back still gets Android's dialog, and the
+record clears once the permission is granted. A "Don't allow" in the dialog is the answer; App info
 never opens after it.
 
 **Every rclone service.** "More services" lists all of rclone's backends.
@@ -267,9 +271,13 @@ soft tiles, a gear for Settings, "this device", no toasts.
   rule 35), then Help and Contact, and the copyright line. The update check
   (`UpdateCheck`, `UpdateJob`) asks GitHub's public latest-release endpoint
   for the newest version, follows no redirect, and puts its answer in the
-  page's message bar (`MessageBar`), where View release opens the release
+  page's message bar (`MessageBar`; its buttons are the next Tab stops after the
+  row, `FocusChain`), where View release opens the release
   page; it sends nothing about the person or the device, and with the weekly
-  switch off it runs only when selected. Licenses are a screen of their own:
+  switch off it runs only when selected. The weekly job (`UpdateJob`) is
+  persisted, runs in the last day of each week, and is put back in line with
+  the switch at every start and, through the unexported `UpdateReschedule`
+  receiver, right after an update. Licenses are a screen of their own:
   Driveway's license first, then every component, each opening its full text
   as a page. The typeface (OFL-1.1) and the icons (Apache-2.0) are listed with
   the Go modules (`tools/notices`).

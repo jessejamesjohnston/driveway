@@ -14,8 +14,8 @@ import java.util.List;
 
 /**
  * Where a link that leaves Driveway opens, decided in one place for every link. On a
- * laptop-class device (one that reports PackageManager.FEATURE_PC, as Chromebooks and
- * Googlebooks do) Driveway is one window among several, so a link opens in the default browser
+ * laptop-class device (one that reports PackageManager.FEATURE_PC, as a Googlebook does)
+ * Driveway is one window among several, so a link opens in the default browser
  * as a normal tab. On phones, foldables and tablets it opens in an in-app browser tab (a Custom
  * Tab), or in the browser when no app on the device offers one.
  *

@@ -92,17 +92,52 @@ final class Permissions {
     return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
   }
 
-  /** Android's dialog for perms (shows nothing for one refused for good); use instead of requestPermissions. */
+  /**
+   * Android's dialog for perms (shows nothing for one refused for good); use instead of
+   * requestPermissions. Notes, per permission, what recordAnswer needs to read the answer: whether
+   * Driveway had asked before, and whether Android offered a rationale just before this request.
+   */
   static void request(Activity a, String[] perms, int requestCode) {
-    SharedPreferences.Editor e = asked(a).edit();
-    for (String p : perms) e.putBoolean(p, true);
+    SharedPreferences s = asked(a);
+    SharedPreferences.Editor e = s.edit();
+    for (String p : perms) {
+      e.putBoolean(p + BEFORE, s.getBoolean(p, false));
+      e.putBoolean(p + RATIONALE, a.shouldShowRequestPermissionRationale(p));
+      e.putBoolean(p, true);
+    }
     e.apply();
     a.requestPermissions(perms, requestCode);
   }
 
-  /** Whether Android still shows its dialog for p: never asked, or refused only once. */
+  private static final String BEFORE = "/asked_before", RATIONALE = "/rationale_before", REFUSED = "/refused_for_good";
+
+  /**
+   * Records Android's answer to Driveway's own request (every onRequestPermissionsResult calls
+   * this): refused for good or not, per permission (PermissionWhy.refusedForGood). An empty answer
+   * (the request was interrupted) records nothing. Granted clears it.
+   */
+  static void recordAnswer(Activity a, String[] perms, int[] results) {
+    if (perms == null || results == null || results.length != perms.length) return;
+    SharedPreferences s = asked(a);
+    SharedPreferences.Editor e = s.edit();
+    for (int i = 0; i < perms.length; i++) {
+      String p = perms[i];
+      boolean ok = results[i] == PackageManager.PERMISSION_GRANTED;
+      e.putBoolean(p + REFUSED, PermissionWhy.refusedForGood(ok, s.getBoolean(p + BEFORE, false),
+          s.getBoolean(p + RATIONALE, false), a.shouldShowRequestPermissionRationale(p)));
+    }
+    e.apply();
+  }
+
+  /**
+   * Whether Android still shows its dialog for p (PermissionWhy.androidWillAsk): yes unless it was
+   * refused for good, as recorded from Android's answer, and Android offers no rationale now. A
+   * granted permission clears the record, so taking it back later lets Android ask again.
+   */
   static boolean canAsk(Activity a, String p) {
-    return !asked(a).getBoolean(p, false) || a.shouldShowRequestPermissionRationale(p);
+    SharedPreferences s = asked(a);
+    if (granted(a, p) && s.getBoolean(p + REFUSED, false)) s.edit().putBoolean(p + REFUSED, false).apply();
+    return PermissionWhy.androidWillAsk(s.getBoolean(p + REFUSED, false), a.shouldShowRequestPermissionRationale(p));
   }
 
   /**

@@ -29,6 +29,17 @@ Version 0.3.2.
 - The weekly check now stays scheduled across a restart of your device, so it keeps working if
   you use Driveway only through Files. This adds Android's "run at startup" permission
   (RECEIVE_BOOT_COMPLETED); nothing is scheduled while the weekly switch is off.
+- In right-to-left languages, the open-in-browser icons point the reading direction, as the
+  chevrons already did.
+- With the keyboard, the message bar's buttons (View release, then Close) are the next stops after
+  Check for updates. The bar never takes focus by itself, and closing it from the keyboard puts
+  focus back on Check for updates.
+- After an update is installed, the weekly check is rescheduled right away, not only when you
+  next open Driveway.
+- Driveway now tells a permission refused for good from one Android would still ask about by
+  Android's own answer. If you dismissed the first question, refused it once, or allowed
+  notifications and later turned them off, the button asks again instead of sending you to
+  Settings.
 
 ## [0.3.1] - 2026-11-28
 
@@ -42,14 +53,14 @@ Version 0.3.1.
   another use still says why first (adding a server and Look for servers count as one use: both
   are about reaching servers on your network). Once a permission was refused for good, its button
   says **Open Settings**.
-- On a Chromebook or Googlebook, Driveway's window opens at 1040 by 700, wide enough for the
+- On a Googlebook, Driveway's window opens at 1040 by 700, wide enough for the
   two-column form, and its title bar follows the light or dark theme.
 - Settings, About: the icons match the other Merriment Labs apps, and a line says that Android's
   backup doesn't copy your servers or their sign-ins.
 - The button and menu item for changing a saved server say **Edit**, and the screen they open is
   called Edit server. Messages that send you there say "choose Edit".
 - Links in About and a service's sign-in page open in an in-app browser tab on phones, foldables
-  and tablets, and in your browser as a normal tab on a Chromebook or Googlebook. Without an app
+  and tablets, and in your browser as a normal tab on a Googlebook. Without an app
   that offers in-app tabs, they open in your browser. The update notification opens your browser,
   so it still works if the browser it would have used is uninstalled before you tap it.
 - On a phone, **Add a server** and **Open Files** stay at the bottom of the home screen, above the
