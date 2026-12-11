@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.merrimentlabs.driveway;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * State the add and edit form keeps between steps, read from its source (the screen itself needs a
+ * device): "Sign in again" holds for one attempt only.
+ */
+public final class FormStateTest {
+  private static int failures;
+
+  private static void check(boolean ok, String what) {
+    System.out.println((ok ? "PASS " : "FAIL ") + what);
+    if (!ok) failures++;
+  }
+
+  private static int count(String text, String part) {
+    int n = 0;
+    for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) n++;
+    return n;
+  }
+
+  public static void main(String[] args) throws Exception {
+    String server = Files.readString(Path.of("src/com/merrimentlabs/driveway/ServerActivity.java"));
+
+    // Sign in again is set just before testThen by each of its three ways in. Every way out of
+    // testThen before an attempt starts takes it back, so a later Test or Save is a plain one.
+    String test = PermissionsTest.body(server, "  private void testThen(boolean save)");
+    int starts = test.indexOf("run = new Connection(");
+    check(starts > 0 && test.indexOf("signInAgain = false;", starts) > starts, "an attempt that starts uses Sign in again up");
+    String before = starts > 0 ? test.substring(0, starts) : "";
+    check(count(before, "return;") == 2 && count(before, "signInAgain = false;") == 2,
+        "an attempt that doesn't start (busy, or the form refused) doesn't leave Sign in again set: "
+            + count(before, "return;") + " ways out, " + count(before, "signInAgain = false;") + " take it back");
+    check(count(server, "signInAgain = true;") == 3, "Sign in again is set in three places, each followed by an attempt");
+
+    System.out.println(failures == 0 ? "FormStateTest: all passed" : "FormStateTest: " + failures + " failed");
+    if (failures > 0) System.exit(1);
+  }
+}

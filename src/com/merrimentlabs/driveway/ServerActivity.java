@@ -1903,11 +1903,17 @@ public final class ServerActivity extends Activity implements Connection.Listene
   private void testThen(boolean save) {
     // Already connecting (a second press, Enter, Ctrl+S), or a key or file
     // is still on its way to this form: what's saved must include it.
-    if (run != null && run.running() || filling()) return;
+    // Sign in again is asked for one attempt: an attempt that doesn't start
+    // (here, or refused below) leaves the next Test or Save a plain one.
+    if (run != null && run.running() || filling()) {
+      signInAgain = false;
+      return;
+    }
     Servers.Server s;
     try {
       s = collect();
     } catch (IllegalArgumentException e) {
+      signInAgain = false;
       refuse(e);
       return;
     }
