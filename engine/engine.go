@@ -305,7 +305,7 @@ type connected struct {
 // close it: another call connected first (that one is used), or the server
 // was removed or its settings changed while this one connected.
 func connect(id string, gen int) connected {
-	f, err := fs.NewFs(context.Background(), id+":")
+	f, err := fs.NewFs(settingsContext(id), id+":")
 	if err != nil {
 		// An address in the settings that Go can't read is the settings'
 		// fault, not the network's (a url.Error is a net.Error too), and
@@ -328,6 +328,24 @@ func connect(id string, gen int) connected {
 	}
 	shutdown(f)
 	return connected{f: cur}
+}
+
+// settingsContext is the context the server id is opened on: rclone's
+// settings as setup left them, except that an S3 server's files show the
+// time the server stored them. A listing carries that time. The file's own
+// time, which rclone keeps beside each object at upload, takes a request
+// per object to read, so a large folder took that many requests before
+// Files could show it. rclone's setting for this covers every service, and
+// other object stores read it too, so it is set on a copy that only this
+// server's connection sees.
+func settingsContext(id string) context.Context {
+	c := context.Background()
+	if t, _ := store.GetValue(id, "type"); t == "s3" {
+		var ci *fs.ConfigInfo
+		c, ci = fs.AddConfig(c)
+		ci.UseServerModTime = true
+	}
+	return c
 }
 
 // Check connects to the server id and lists its top folder: the app's
