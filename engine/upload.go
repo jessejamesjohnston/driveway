@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jessejamesjohnston/driveway/engine/nfs"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/object"
 )
@@ -163,7 +162,7 @@ func upload(c context.Context, id, p string, body io.Reader, size int64, mtime t
 		return sizeCheck(o, size)
 	}
 	sum := sha1.Sum([]byte(key))
-	tmp := path.Join(parent(p), nfs.TempPrefix+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
+	tmp := path.Join(parent(p), ".driveway-"+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
 	o, err := f.Put(c, body, object.NewStaticObjectInfo(tmp, mtime, size, true, nil, f))
 	// Tidying up after a failure is best effort and short, and has its own
 	// limit: a create whose upload ran out of time still removes what it
@@ -199,42 +198,25 @@ const tidyLimit = 4 * time.Second
 
 // replace renames tmp over p. Most services replace p in one step; for those
 // that refuse while p exists, p is moved aside first and put back on failure.
-// A service that lets two files share a name (Google Drive) does neither: a
-// rename onto a taken name leaves the old file and the new one side by side.
-// There a file already at p is always moved aside first.
 func replace(c context.Context, f fs.Fs, tmp fs.Object, p string) error {
 	move := f.Features().Move
-	var old fs.Object
-	if f.Features().DuplicateFiles {
-		o, err := f.NewObject(c, p)
-		if err != nil && !errors.Is(err, fs.ErrorObjectNotFound) {
-			// Not known to be free: never risk a second file of this name.
-			return classify(fmt.Errorf("can't replace %s: %w", p, err))
-		}
-		if err == nil {
-			old = o
-		}
+	if _, err := move(c, tmp, p); err == nil {
+		return nil
+	} else if isNetwork(err) {
+		return classify(err)
 	}
-	if old == nil {
-		if _, err := move(c, tmp, p); err == nil {
+	// The rename may have landed and only its answer failed: then the
+	// temporary name is gone and p has the new size.
+	if _, terr := f.NewObject(c, tmp.Remote()); errors.Is(terr, fs.ErrorObjectNotFound) {
+		if now, perr := f.NewObject(c, p); perr == nil && now.Size() == tmp.Size() {
 			return nil
-		} else if isNetwork(err) {
-			return classify(err)
 		}
-		// The rename may have landed and only its answer failed: then the
-		// temporary name is gone and p has the new size.
-		if _, terr := f.NewObject(c, tmp.Remote()); errors.Is(terr, fs.ErrorObjectNotFound) {
-			if now, perr := f.NewObject(c, p); perr == nil && now.Size() == tmp.Size() {
-				return nil
-			}
-		}
-		o, err := f.NewObject(c, p)
-		if err != nil {
-			return classify(fmt.Errorf("can't put the new file in place: %w", err))
-		}
-		old = o
 	}
-	aside := path.Join(parent(p), nfs.OldPrefix+token()+"-"+capName(path.Base(p)))
+	old, err := f.NewObject(c, p)
+	if err != nil {
+		return classify(fmt.Errorf("can't put the new file in place: %w", err))
+	}
+	aside := path.Join(parent(p), ".driveway-old-"+token()+"-"+capName(path.Base(p)))
 	moved, err := move(c, old, aside)
 	if err != nil {
 		return classify(fmt.Errorf("can't replace %s: %w", p, err))
