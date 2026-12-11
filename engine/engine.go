@@ -256,9 +256,10 @@ func reset(id string) {
 // remote returns the server's root, connecting on first use, and waits for
 // the connection no longer than c allows. The connection is made without
 // holding the lock, so a server that doesn't answer can't hold up the
-// others, and on context.Background() (some backends keep the context they
-// were made with): one that finishes after its caller gave up is still kept
-// for the next call.
+// others, and on a context with no deadline that is never canceled
+// (settingsContext; some backends keep the context they were made with):
+// one that finishes after its caller gave up is still kept for the next
+// call.
 func remote(c context.Context, id string) (fs.Fs, error) {
 	setup()
 	for try := 1; ; try++ {
