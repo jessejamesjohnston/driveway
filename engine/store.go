@@ -18,6 +18,7 @@ type memStore struct {
 	onChange func(section, key, value string)
 }
 
+// newMemStore returns an empty store.
 func newMemStore() *memStore { return &memStore{data: map[string]map[string]string{}} }
 
 func (s *memStore) GetSectionList() []string {

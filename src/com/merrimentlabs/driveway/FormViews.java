@@ -83,7 +83,6 @@ final class FormViews {
     return e;
   }
 
-  /** The line under a field made by field() that says why it can't be used, or null for another field. */
   /** The field after e in its window, in the form's (reading) order: FieldOrder over the usable ones. */
   static EditText nextField(EditText e) {
     java.util.List<EditText> all = new java.util.ArrayList<>();
@@ -105,6 +104,7 @@ final class FormViews {
     }
   }
 
+  /** The line under a field made by field() that says why it can't be used, or null for another field. */
   static TextView problemLine(EditText e) {
     return e.getTag() instanceof TextView ? (TextView) e.getTag() : null;
   }

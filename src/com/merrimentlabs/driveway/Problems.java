@@ -51,7 +51,7 @@ final class Problems {
     return c.getApplicationContext().getSharedPreferences("problems", Context.MODE_PRIVATE);
   }
 
-  /** The server's problem (SIGN_IN or IDENTITY), or null. */
+  /** The server's problem (one of the words above), or null. */
   static String of(Context c, String serverId) {
     return prefs(c).getString(serverId, null);
   }
@@ -70,7 +70,8 @@ final class Problems {
 
   /**
    * What an error from real use says about the server: remembered if it is
-   * one of the two problems a person fixes in Driveway.
+   * a problem a person fixes in Driveway (a changed or unconfirmed SFTP
+   * identity, or a browser sign-in the service ended).
    */
   static void observe(Context c, Servers.Server s, Throwable e) {
     if (s == null || !Errors.kind(e).equals("auth")) return;

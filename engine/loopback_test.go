@@ -140,7 +140,7 @@ func TestOwnSignInPortTakenIsPlain(t *testing.T) {
 }
 
 // rclone's own sign-in (someone else's client ID) refused the same way, not
-// as a cancelled or lost sign-in, with its 127.0.0.1 receiver closed and
+// as a canceled or lost sign-in, with its 127.0.0.1 receiver closed and
 // nothing left over for the next setup.
 func TestRcloneSignInPortTakenIsPlain(t *testing.T) {
 	holdV6(t)

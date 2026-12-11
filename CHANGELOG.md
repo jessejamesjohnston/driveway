@@ -81,7 +81,7 @@ Version 0.3.1.
   checking, though there was nothing to check yet.
 - With neither a password nor a key, Connect now says "Enter a password, or make a key" in red
   under the Password field, read out by a screen reader, and the message goes as soon as you type
-  a password or make a key. Before, it was small grey text above Connect that stayed.
+  a password or make a key. Before, it was small gray text above Connect that stayed.
 - A field that takes focus, as when Enter moves you from Server to User name, now comes fully into
   view above the on-screen keyboard.
 - In Settings, About, the rows that open a web page or your email app say so to a screen reader

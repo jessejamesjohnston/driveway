@@ -83,6 +83,8 @@ func within(c context.Context, limit time.Duration) time.Duration {
 	return limit
 }
 
+// setup points rclone at the engine's own settings store and sets its
+// timeouts, retries and log redaction, once.
 func setup() {
 	ready.Do(func() {
 		config.SetData(store)
@@ -96,6 +98,7 @@ func setup() {
 	})
 }
 
+// ctx is a context with no deadline, for the steps that set none.
 func ctx() context.Context { return context.Background() }
 
 // SetRemote adds or replaces the server id. backend is an rclone backend name
@@ -197,6 +200,8 @@ var revealedOnOpen = map[string]string{"netstorage": "secret"}
 // made in Files would vanish until something was put in it).
 var defaults = map[string]string{"force_list_hidden": "true", "directory_markers": "true"}
 
+// applyDefaults sets each of the defaults the service has a setting for,
+// unless m already holds a value for it.
 func applyDefaults(ri *fs.RegInfo, m map[string]any) {
 	for _, o := range ri.Options {
 		if v, ok := defaults[o.Name]; ok {

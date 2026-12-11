@@ -122,7 +122,7 @@ func TestSignIn(t *testing.T) {
 	RemoveRemote("t-dropbox")
 }
 
-// Cancelling while the browser is open ends the wait with an error.
+// Canceling while the browser is open ends the wait with an error.
 func TestSignInCancel(t *testing.T) {
 	p := fakeProvider(t)
 	defer p.Close()

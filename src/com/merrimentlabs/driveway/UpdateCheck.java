@@ -277,7 +277,7 @@ final class UpdateCheck {
   }
 
   /**
-   * Puts the weekly job in line with the switch: cancelled when off, scheduled (persisted) when
+   * Puts the weekly job in line with the switch: canceled when off, scheduled (persisted) when
    * on and no persisted job waits. Never throws: it runs at app start, where a scheduler error
    * must not stop Driveway opening. Returns the error to log, or null.
    */

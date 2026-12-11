@@ -399,7 +399,6 @@ final class Ui {
     return v;
   }
 
-  /** A kind's icon on a soft accent square (server cards, kind tiles). */
   /**
    * A service's tile: the glyph tile (iconTile), or for Box, Dropbox and
    * OneDrive their initial in the same tile and colors (Kinds.letter). The
@@ -429,6 +428,7 @@ final class Ui {
     return f;
   }
 
+  /** A kind's icon on a soft accent square (server cards, kind tiles). */
   static FrameLayout iconTile(Context c, int icon) {
     FrameLayout f = new FrameLayout(c);
     GradientDrawable bg = new GradientDrawable();

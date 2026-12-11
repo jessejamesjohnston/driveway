@@ -288,12 +288,12 @@ boundary live in their own classes: `SetupChecklist` (the live checklist and its
 `NewLabelRows` (the New chips on service rows) and `FormViews` (the form's field, label, card and
 section builders). `Layouts` and `Ui` hold the layouts and widgets every screen shares.
 
-The rest is still one class of about 1,900 lines, in this order: the screen's state and the
+The rest is still one class of about 2,350 lines, in this order: the screen's state and the
 in-memory handoff to a rebuilt screen (`Kept`, `restore`); Back, Escape and the keyboard
 shortcuts; Where are your files (network discovery, the kind tiles); More services (the
 searchable list); the details form (building it, locking it while a connection runs, reading it
 back in `collect`); the key and settings-file fields; and the connecting, checklist and finish
-steps. No method is longer than about 80 lines.
+steps. No method is longer than about 90 lines.
 
 It stays together for one reason: the form's fields (the inputs, chosen files, a made SFTP key,
 the status line, the connection in progress) are read and written by nearly every step, and a

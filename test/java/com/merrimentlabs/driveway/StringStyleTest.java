@@ -291,8 +291,9 @@ public final class StringStyleTest {
    * The words on a server's form that are not in strings.xml follow the same rules: the form's
    * own in Kinds.java, each service's name, labels and hints from the engine's catalog
    * (engine/forms.go), and the sentences the engine's credential check answers with
-   * (engine/credentials.go), which the form shows as they are. Under More settings, a hint is the
-   * service library's own description, left as written.
+   * (engine/credentials.go), which the form shows as they are. Not read here: under More settings,
+   * a hint is the service library's own description, left as written, as are the questions it asks
+   * during setup; and the catalog's words for a service's other way in (a key file or a token).
    */
   private static void theFormsWordsFollowTheWordingRules() throws Exception {
     Map<String, String> texts = new LinkedHashMap<>();

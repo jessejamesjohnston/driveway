@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * The harness's sign-in actions: a browser sign-in run as the setup form
  * runs it (against the stand-in provider, test/servers/fake-oauth.py),
- * cancelling one, a refresh of a saved sign-in, and what a saved server
+ * canceling one, a refresh of a saved sign-in, and what a saved server
  * keeps (setting names and a token fingerprint, never values). Debug builds
  * only (see Harness).
  */

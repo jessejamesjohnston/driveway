@@ -46,7 +46,7 @@ func SetHost(h Host) {
 		if err := guardRcloneSignIn(); err != nil {
 			// The browser never opens; stop rclone's wait so the setup
 			// ends with an error instead of hanging until Cancel. rclone
-			// only logs this error and reports a cancelled sign-in, so
+			// only logs this error and reports a canceled sign-in, so
 			// next() puts the reason back.
 			guardMu.Lock()
 			guardRefused = err
@@ -409,6 +409,8 @@ func ConfigValues(id string) string {
 	return string(b)
 }
 
+// fmtValue is v as text: a string as it is, nil as "", and anything else as
+// its JSON without surrounding quotes ("" if it has none).
 func fmtValue(v any) string {
 	switch x := v.(type) {
 	case string:

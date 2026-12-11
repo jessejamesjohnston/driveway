@@ -14,7 +14,8 @@
   <!-- Android 17+: reaching servers on the local network (your NAS, a
        computer at home) needs this runtime permission ("Nearby devices"). -->
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-  <!-- Only to say an upload failed, with Try again. -->
+  <!-- Says a save didn't reach its server (with Try again), shows the notice while Driveway is
+       connected or saving, and, with the weekly update check on, says a new version is available. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Keeps Driveway running while a save uploads. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

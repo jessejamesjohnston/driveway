@@ -465,7 +465,7 @@ final class Connection {
    * rclone's setup for the service: the form's settings, then its own steps.
    * For a web sign-in, the browser opens and this waits (Cancel sign-in stops
    * it). Questions the service asks (which drive, a code) are asked one at a
-   * time. False if it failed or was cancelled.
+   * time. False if it failed or was canceled.
    */
   private boolean setUp() throws Exception {
     // Setup runs under a scratch name: rclone's setup rewrites the settings

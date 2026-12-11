@@ -17,6 +17,8 @@ import (
 	"github.com/rclone/rclone/fs"
 )
 
+// tag puts the category the app reads at the front of err ("[kind] ...") and
+// redacts its text; nil stays nil.
 func tag(kind string, err error) error {
 	if err == nil {
 		return nil

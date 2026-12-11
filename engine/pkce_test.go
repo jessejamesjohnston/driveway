@@ -150,7 +150,7 @@ type pkceProvider struct {
 	// for a public client, which must send none.
 	secret string
 	// tokenHit hears each request to /hangtoken, which never answers (until
-	// the test ends: the engine's cancelled request may leave its
+	// the test ends: the engine's canceled request may leave its
 	// connection open).
 	tokenHit chan struct{}
 	release  chan struct{}
@@ -448,7 +448,7 @@ func TestOwnSignInEndings(t *testing.T) {
 		}
 	}
 	// A stale answer doesn't end the sign-in: it is still waiting (and
-	// then cancelled).
+	// then canceled).
 	go func() {
 		time.Sleep(700 * time.Millisecond)
 		ConfigCancel()
@@ -552,7 +552,7 @@ func TestOwnSignInNoRefreshToken(t *testing.T) {
 }
 
 // Cancel while the code is being traded for a token: the sign-in ends as
-// cancelled, not as a failed request.
+// canceled, not as a failed request.
 func TestOwnSignInCancelDuringExchange(t *testing.T) {
 	reg := ownRegistration["dropbox"]
 	p := newPKCEProvider(t, reg.ClientID)
@@ -569,7 +569,7 @@ func TestOwnSignInCancelDuringExchange(t *testing.T) {
 }
 
 // The port the service sends the browser back to: a sign-in that was just
-// cancelled may hold it for a moment (the next one waits), but one held
+// canceled may hold it for a moment (the next one waits), but one held
 // for good fails the sign-in with a reason, without opening the browser.
 func TestOwnSignInPortBusy(t *testing.T) {
 	reg := ownRegistration["dropbox"]
@@ -603,7 +603,7 @@ func TestOwnSignInPortBusy(t *testing.T) {
 }
 
 // Cancel while the sign-in still waits for its port (a sign-in just
-// cancelled may hold it for a moment): it ends as cancelled once it has the
+// canceled may hold it for a moment): it ends as canceled once it has the
 // port, without opening the browser.
 func TestOwnSignInCancelWaitingForPort(t *testing.T) {
 	reg := ownRegistration["dropbox"]
@@ -646,7 +646,7 @@ func TestOwnSignInCancelWaitingForPort(t *testing.T) {
 }
 
 // A sign-in started while the one before still ends (it holds the port a
-// moment longer) can still be cancelled: the earlier one, ending, doesn't
+// moment longer) can still be canceled: the earlier one, ending, doesn't
 // take the new one's Cancel with it.
 func TestOwnSignInCancelAfterAnother(t *testing.T) {
 	reg := ownRegistration["dropbox"]

@@ -321,7 +321,7 @@ a.back { display: block; margin-top: 32px; padding: 16px 24px; border-radius: 28
 
 // listen starts the receiver on 127.0.0.1 and on ::1 where there is one,
 // since a browser may try either for "localhost". A sign-in that was just
-// cancelled may still hold the port for a moment, so a busy port is tried
+// canceled may still hold the port for a moment, so a busy port is tried
 // again for a few seconds. ::1 held by anything else is a refusal, not a
 // shrug: the service's answer (code and state) would go to whatever holds
 // it, so the sign-in does not start (RFC 8252 section 8.3).
@@ -357,7 +357,7 @@ func listen(state, service string) (*receiver, error) {
 var errV6Taken = errors.New("another app on this device is using the sign-in port (53682); close it and try again")
 
 // bindLoopback listens on addr, trying a busy port again for a few seconds
-// (a sign-in that was just cancelled may still hold it).
+// (a sign-in that was just canceled may still hold it).
 func bindLoopback(addr string) (net.Listener, error) {
 	var l net.Listener
 	var err error
@@ -471,7 +471,7 @@ func pkceSignIn(reg registration, m map[string]any) (string, error) {
 	if host == nil {
 		return "", tag("other", errors.New("no browser"))
 	}
-	// Cancelled already: the person has left, so no page opens.
+	// Canceled already: the person has left, so no page opens.
 	if c.Err() != nil {
 		return "", tag("other", errCancelled)
 	}

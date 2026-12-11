@@ -413,7 +413,6 @@ final class Logs {
     return a < 0 ? -1 : end + a;
   }
 
-  /** Services that put a credential in the path, by the end of the host. */
   /** Credentials in a path, on one host's or (when token-like) any host (""); see engine/redact.go. */
   private static final String[] SECRET_PATH_HOSTS = {"opendrive.com", "1drv.com", "1fichier.com", "", ""};
   private static final Pattern[] SECRET_PATHS = {

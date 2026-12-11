@@ -15,7 +15,7 @@ import (
 	"github.com/rclone/rclone/fs"
 )
 
-// Entry is one file or folder in a listing.
+// entry is one file or folder in a listing.
 type entry struct {
 	Name  string `json:"name"`
 	Dir   bool   `json:"dir"`
@@ -24,6 +24,7 @@ type entry struct {
 	Mime  string `json:"mime,omitempty"`
 }
 
+// toEntry reads a listing's item into an entry; a folder has no size and no type.
 func toEntry(e fs.DirEntry) entry {
 	t := e.ModTime(ctx())
 	out := entry{Name: path.Base(e.Remote()), Size: e.Size()}
@@ -72,6 +73,9 @@ func Stat(id, p string) (_ string, err error) {
 	return stat(w, f, p)
 }
 
+// stat returns the entry at p as JSON: the top itself, a file, or failing
+// that a folder of that name found in its parent's listing. It fails with
+// [notfound] when there is neither.
 func stat(c context.Context, f fs.Fs, p string) (string, error) {
 	p = clean(p)
 	if p == "" {

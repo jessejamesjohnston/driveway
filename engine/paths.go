@@ -12,11 +12,15 @@ import (
 	"unicode/utf8"
 )
 
+// clean puts a path in the form every call uses: from the server's top, with
+// no slash at either end ("" is the top) and no . or .. steps; a .. never
+// climbs above the top.
 func clean(p string) string {
 	p = path.Clean("/" + p)
 	return strings.TrimPrefix(p, "/")
 }
 
+// parent is the folder p is in, "" for the top.
 func parent(p string) string {
 	d := path.Dir(p)
 	if d == "." || d == "/" {
@@ -36,6 +40,7 @@ func capName(name string) string {
 	return name
 }
 
+// token returns eight random hex digits, for a name no other file has.
 func token() string {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)

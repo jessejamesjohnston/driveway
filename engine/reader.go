@@ -140,6 +140,7 @@ func (r *Reader) reconnect() error {
 	return nil
 }
 
+// isNetwork reports whether err is classified as a network failure.
 func isNetwork(err error) bool {
 	return strings.HasPrefix(classify(err).Error(), "[network]")
 }
