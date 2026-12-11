@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jessejamesjohnston/driveway/engine/nfs"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/object"
 )
@@ -162,7 +163,7 @@ func upload(c context.Context, id, p string, body io.Reader, size int64, mtime t
 		return sizeCheck(o, size)
 	}
 	sum := sha1.Sum([]byte(key))
-	tmp := path.Join(parent(p), ".driveway-"+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
+	tmp := path.Join(parent(p), nfs.TempPrefix+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
 	o, err := f.Put(c, body, object.NewStaticObjectInfo(tmp, mtime, size, true, nil, f))
 	// Tidying up after a failure is best effort and short, and has its own
 	// limit: a create whose upload ran out of time still removes what it
@@ -233,7 +234,7 @@ func replace(c context.Context, f fs.Fs, tmp fs.Object, p string) error {
 		}
 		old = o
 	}
-	aside := path.Join(parent(p), ".driveway-old-"+token()+"-"+capName(path.Base(p)))
+	aside := path.Join(parent(p), nfs.OldPrefix+token()+"-"+capName(path.Base(p)))
 	moved, err := move(c, old, aside)
 	if err != nil {
 		return classify(fmt.Errorf("can't replace %s: %w", p, err))
