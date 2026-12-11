@@ -217,23 +217,40 @@ const tidyLimit = 4 * time.Second
 
 // replace renames tmp over p. Most services replace p in one step; for those
 // that refuse while p exists, p is moved aside first and put back on failure.
+// A service that lets two files share a name (Google Drive) does neither: a
+// rename onto a taken name leaves the old file and the new one side by side.
+// There a file already at p is always moved aside first.
 func replace(c context.Context, f fs.Fs, tmp fs.Object, p string) error {
 	move := f.Features().Move
-	if _, err := move(c, tmp, p); err == nil {
-		return nil
-	} else if isNetwork(err) {
-		return classify(err)
-	}
-	// The rename may have landed and only its answer failed: then the
-	// temporary name is gone and p has the new size.
-	if _, terr := f.NewObject(c, tmp.Remote()); errors.Is(terr, fs.ErrorObjectNotFound) {
-		if now, perr := f.NewObject(c, p); perr == nil && now.Size() == tmp.Size() {
-			return nil
+	var old fs.Object
+	if f.Features().DuplicateFiles {
+		o, err := f.NewObject(c, p)
+		if err != nil && !errors.Is(err, fs.ErrorObjectNotFound) {
+			// Not known to be free: never risk a second file of this name.
+			return classify(fmt.Errorf("can't replace %s: %w", p, err))
+		}
+		if err == nil {
+			old = o
 		}
 	}
-	old, err := f.NewObject(c, p)
-	if err != nil {
-		return classify(fmt.Errorf("can't put the new file in place: %w", err))
+	if old == nil {
+		if _, err := move(c, tmp, p); err == nil {
+			return nil
+		} else if isNetwork(err) {
+			return classify(err)
+		}
+		// The rename may have landed and only its answer failed: then the
+		// temporary name is gone and p has the new size.
+		if _, terr := f.NewObject(c, tmp.Remote()); errors.Is(terr, fs.ErrorObjectNotFound) {
+			if now, perr := f.NewObject(c, p); perr == nil && now.Size() == tmp.Size() {
+				return nil
+			}
+		}
+		o, err := f.NewObject(c, p)
+		if err != nil {
+			return classify(fmt.Errorf("can't put the new file in place: %w", err))
+		}
+		old = o
 	}
 	aside := path.Join(parent(p), ".driveway-old-"+token()+"-"+capName(path.Base(p)))
 	moved, err := move(c, old, aside)
