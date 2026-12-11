@@ -7,7 +7,8 @@ import java.nio.file.Path;
 /**
  * State the add and edit form keeps between steps, read from its source (the screen itself needs a
  * device): "Sign in again" holds for one attempt only; a refused setting under a folded More
- * settings is unfolded; and the screen in front is the one a key or a picked file arrives on.
+ * settings is unfolded; the screen in front is the one a key or a picked file arrives on; and a key
+ * made for a form that is gone is not kept.
  */
 public final class FormStateTest {
   private static int failures;
@@ -49,6 +50,11 @@ public final class FormStateTest {
     String resume = PermissionsTest.body(server, "  protected void onResume()");
     check(resume.contains("live = this;"), "the form in front is the one a key or a picked file arrives on");
 
+    // A key made after its form went away (or while a run checks the draft) is dropped: the
+    // private half is not left in memory.
+    String make = PermissionsTest.body(server, "  private void makeKey(String forServer)");
+    int cleared = make.indexOf("madeKey = null;");
+    check(cleared > 0 && cleared < make.indexOf("return;"), "a made key with no form to go to is not kept");
     System.out.println(failures == 0 ? "FormStateTest: all passed" : "FormStateTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
   }

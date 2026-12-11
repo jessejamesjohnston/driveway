@@ -1529,11 +1529,11 @@ public final class ServerActivity extends Activity implements Connection.Listene
           filled();
           // The screen showing this form now: this one, or the one rebuilt in its place.
           ServerActivity a = live;
-          if (a == null || a.server == null || !forServer.equals(a.server.id) || a.keyBox == null) return;
           // Save waits for the key, so a run can only be going if the wait ran
-          // out: never change the draft it is checking.
-          if (a.busy()) return;
+          // out: never change the draft it is checking. A key that has no form
+          // to go to is dropped here too, never left in memory.
           madeKey = null;
+          if (a == null || a.server == null || !forServer.equals(a.server.id) || a.keyBox == null || a.busy()) return;
           a.privatePem = k.optString("private");
           a.publicLine = k.optString("public");
           a.showKey(a.keyBox);
