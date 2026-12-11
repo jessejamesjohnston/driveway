@@ -267,6 +267,13 @@ public final class UpdateCheckTest {
     check(dismissSrc.contains("before.setNextFocusForwardId(View.NO_ID)") && dismissSrc.contains("if (hadFocus && before != null) before.requestFocus()")
         && dismissSrc.indexOf("requestFocus") < dismissSrc.indexOf("slot.removeView"),
         "closing it restores the order, and focus on it goes back to the row before it goes");
+    // A control's focus callback runs while the bar still counts that control as focused, so the
+    // bar asks whether the keyboard has left it only once the change is done.
+    int listener = showSrc.indexOf("View.OnFocusChangeListener focus = ");
+    int afterward = showSrc.indexOf("bar.post(() -> {", listener);
+    int asks = showSrc.indexOf("!bar.hasFocus()", listener);
+    check(listener >= 0 && afterward > listener && asks > afterward && showSrc.indexOf("bar.postDelayed(timeout, ms)", asks) > asks,
+        "the bar's time starts again once the keyboard has left it: it asks after the focus change, not inside it");
     String settingsBar = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
     check(settingsBar.contains("messages.between(check, weekly)"), "in Settings the bar sits between Check for updates and the switch");
 

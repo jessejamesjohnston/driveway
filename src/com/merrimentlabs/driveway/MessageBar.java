@@ -82,9 +82,14 @@ final class MessageBar {
     bar.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     // While the keyboard is on the bar (its action or Close), it waits; leaving starts the time again.
     long ms = timeoutMillis(hasAction);
+    // A control hears that it lost focus while the bar still counts it as its focused child, so
+    // whether the keyboard has left the bar is read after the change is done, not in the callback.
     View.OnFocusChangeListener focus = (v, has) -> {
       bar.removeCallbacks(timeout);
-      if (!bar.hasFocus()) bar.postDelayed(timeout, ms);
+      bar.post(() -> {
+        bar.removeCallbacks(timeout);
+        if (showing == bar && !bar.hasFocus()) bar.postDelayed(timeout, ms);
+      });
     };
     for (int i = 1; i < bar.getChildCount(); i++) bar.getChildAt(i).setOnFocusChangeListener(focus);
     slot.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
