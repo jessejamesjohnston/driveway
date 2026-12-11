@@ -192,8 +192,16 @@ public final class KindsTest {
     }
     check(logins.contains("webdav") && !logins.contains("http"),
         "an address with User name and Password beside it: WebDAV, not HTTP (got " + logins + ")");
-    JSONArray cases = new JSONObject(new String(java.nio.file.Files.readAllBytes(new java.io.File("test/address_cases.json").toPath()),
-        java.nio.charset.StandardCharsets.UTF_8)).getJSONArray("cases");
+    JSONObject shared = new JSONObject(new String(java.nio.file.Files.readAllBytes(new java.io.File("test/address_cases.json").toPath()),
+        java.nio.charset.StandardCharsets.UTF_8));
+    // The engine's test holds each of these to its own rule for an address setting.
+    JSONArray addressSettings = shared.getJSONArray("address_settings");
+    List<String> unknown = new ArrayList<>();
+    for (int i = 0; i < addressSettings.length(); i++) {
+      if (!Kinds.ADDRESS_KEYS.contains(addressSettings.getString(i))) unknown.add(addressSettings.getString(i));
+    }
+    check(addressSettings.length() > 5 && unknown.isEmpty(), "every shared address setting is one the app takes for an address " + unknown);
+    JSONArray cases = shared.getJSONArray("cases");
     int refused = 0, accepted = 0;
     for (int i = 0; i < cases.length(); i++) {
       JSONObject c = cases.getJSONObject(i);

@@ -201,6 +201,30 @@ var notAddress = map[string]string{
 	"drive.server_side_across_configs":    "a switch",
 }
 
+// TestAppAddressSettings: the settings the app treats as a server's address
+// (address_settings in the shared cases, which KindsTest holds the app's list
+// to) are all address settings by the rule here.
+func TestAppAddressSettings(t *testing.T) {
+	b, err := os.ReadFile("../test/address_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Settings []string `json:"address_settings"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Settings) == 0 {
+		t.Fatal("no address settings")
+	}
+	for _, name := range doc.Settings {
+		if !addressName.MatchString(name) {
+			t.Errorf("%s: the app takes it for an address, the address check doesn't", name)
+		}
+	}
+}
+
 // describesAddress: a setting's first help line uses the words of an address.
 var describesAddress = regexp.MustCompile(`(?i)\burl\b|endpoint|\bhost|address|server|domain`)
 

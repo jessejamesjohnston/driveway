@@ -268,8 +268,12 @@ final class Kinds {
     return colon < 0 ? authority : authority.substring(0, colon);
   }
 
-  /** Settings that hold an address: a Server or Address field, or a service's own endpoint. */
-  private static final List<String> ADDRESS_KEYS =
+  /**
+   * Settings that hold the address a connection is made to: a Server or Address field, or a
+   * service's own endpoint. The one list in the app; the engine's own rule (addressName in
+   * address.go) accepts each of these, and test/address_cases.json holds the two together.
+   */
+  static final List<String> ADDRESS_KEYS =
       Arrays.asList("host", "url", "endpoint", "api_url", "hostname", "namenode", "auth", "server");
 
   /**

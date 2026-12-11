@@ -1,5 +1,6 @@
 {
- "about": "The address check (engine/address.go CheckSettings), read by engine/address_test.go and the app's KindsTest. Each refused row gives the setting and the reason the engine names, and the sentence the form shows (an R.string name). Each accepted row gives the settings the engine would use and, for a user name and password typed in an address, what became of them and the note the form shows. MADEUP marks made-up passwords, which must never reach an error or the log.",
+ "about": "The address check (engine/address.go CheckSettings), read by engine/address_test.go and the app's KindsTest. Each refused row gives the setting and the reason the engine names, and the sentence the form shows (an R.string name). Each accepted row gives the settings the engine would use and, for a user name and password typed in an address, what became of them and the note the form shows. MADEUP marks made-up passwords, which must never reach an error or the log. address_settings are settings that hold the address a connection is made to: the engine's rule for an address setting (addressName) accepts each, and the app's own list (Kinds.ADDRESS_KEYS) has each.",
+ "address_settings": ["host", "url", "endpoint", "api_url", "hostname", "namenode", "auth", "server"],
  "cases": [
   {
    "why": "a character a password can't hold as typed",

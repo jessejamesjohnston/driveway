@@ -94,8 +94,6 @@ final class Errors {
     }
   }
 
-  /** The settings that hold a server's address (Kinds' address fields). */
-  private static final String[] ADDRESS_KEYS = {"host", "url", "endpoint", "api_url", "hostname", "namenode", "server"};
   /**
    * A host the engine dialed or looked up, in its error ("dial tcp 192.0.2.1:22", "dial tcp
    * [fe80::1%wlan0]:22", "lookup nas.local"), with the port when there is one. Bounded, so a long
@@ -121,7 +119,7 @@ final class Errors {
       if (localHost(m.group(1) != null ? m.group(1) : m.group(2))) return true;
     }
     if (s != null && s.params != null) {
-      for (String k : ADDRESS_KEYS) if (localHost(hostOf(s.params.optString(k)))) return true;
+      for (String k : Kinds.ADDRESS_KEYS) if (localHost(hostOf(s.params.optString(k)))) return true;
     }
     return false;
   }

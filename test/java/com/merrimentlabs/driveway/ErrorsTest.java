@@ -318,6 +318,9 @@ public final class ErrorsTest {
       check(m.res == R.string.err_local_network, "a name that leads to a local address, Nearby devices off" + where + ": the permission");
       m = Errors.message(server("sftp", "{\"host\":\"169.254.10.20\"}"), err("[network] dial tcp 169.254.10.20:22: i/o timeout"), onForm, () -> false, "The server");
       check(m.res == R.string.err_local_network, "a local address typed, Nearby devices off" + where + ": the permission");
+      m = Errors.message(server("swift", "{\"auth\":\"http://stack.local:5000/v3\"}"),
+          err("[network] Post \"http://stack.local:5000/v3/auth/tokens\": context deadline exceeded"), onForm, () -> false, "The server");
+      check(m.res == R.string.err_local_network, "a local sign-in address typed, Nearby devices off" + where + ": the permission");
       m = Errors.message(server("sftp", "{\"host\":\"files.example.com\"}"), err("[network] dial tcp 203.0.113.9:22: i/o timeout"), onForm, () -> false, "The server");
       check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "a server on the internet, Nearby devices off" + where + ": not the permission");
       m = Errors.message(server("sftp", "{\"host\":\"files.example.com\"}"), err("[network] dial tcp 203.0.113.9:22: connect: operation not permitted"), onForm, () -> false, "The server");
