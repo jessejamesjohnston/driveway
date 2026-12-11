@@ -483,6 +483,9 @@ public final class ServerActivity extends Activity implements Connection.Listene
   @Override
   protected void onResume() {
     super.onResume();
+    // Again the screen a key or a picked file arrives on: a second form opened over this one
+    // took that over, and cleared it when it closed.
+    live = this;
     resumed = true;
     if (screen == Screen.WHERE) startLooking();
   }

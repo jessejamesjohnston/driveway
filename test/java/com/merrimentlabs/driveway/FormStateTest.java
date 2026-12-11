@@ -6,8 +6,8 @@ import java.nio.file.Path;
 
 /**
  * State the add and edit form keeps between steps, read from its source (the screen itself needs a
- * device): "Sign in again" holds for one attempt only; and a refused setting under a folded More
- * settings is unfolded.
+ * device): "Sign in again" holds for one attempt only; a refused setting under a folded More
+ * settings is unfolded; and the screen in front is the one a key or a picked file arrives on.
  */
 public final class FormStateTest {
   private static int failures;
@@ -43,6 +43,11 @@ public final class FormStateTest {
     int unfold = refuse.indexOf("if (p == moreBox && moreBox.getVisibility() == View.GONE) toggleMore();");
     check(unfold > 0 && unfold < refuse.indexOf("markProblem(") && unfold < refuse.indexOf("requestFocus()"),
         "a refused setting under a folded More settings is unfolded before it is marked and focused");
+
+    // With two forms open, the one that comes back to the front is again where a key or a picked
+    // file arrives (the one closed on top of it cleared that).
+    String resume = PermissionsTest.body(server, "  protected void onResume()");
+    check(resume.contains("live = this;"), "the form in front is the one a key or a picked file arrives on");
 
     System.out.println(failures == 0 ? "FormStateTest: all passed" : "FormStateTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
