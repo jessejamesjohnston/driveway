@@ -334,10 +334,10 @@ func connect(id string, gen int) connected {
 // settings as setup left them, except that an S3 server's files show the
 // time the server stored them. A listing carries that time. The file's own
 // time, which rclone keeps beside each object at upload, takes a request
-// per object to read, so a large folder took that many requests before
-// Files could show it. rclone's setting for this covers every service, and
-// other object stores read it too, so it is set on a copy that only this
-// server's connection sees.
+// per object to read, too many for Files to wait on in a large folder.
+// rclone's setting for this covers every service, and other object stores
+// read it too, so it is set on a copy that only this server's connection
+// sees.
 func settingsContext(id string) context.Context {
 	c := context.Background()
 	if t, _ := store.GetValue(id, "type"); t == "s3" {

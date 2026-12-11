@@ -168,8 +168,8 @@ func TestS3ListingShowsServerTimesWithoutAskingPerObject(t *testing.T) {
 		t.Errorf("0.txt: its details say %v and its listing %v", time.UnixMilli(one.MTime).UTC(), time.UnixMilli(many[0].MTime).UTC())
 	}
 
-	// Only S3 servers are read this way: rclone's setting for everything
-	// else is as it was.
+	// Only S3 servers are read this way: rclone's own setting, which covers
+	// every service, stays off.
 	if fs.GetConfig(context.Background()).UseServerModTime {
 		t.Error("rclone's own settings now use server times for every service")
 	}
