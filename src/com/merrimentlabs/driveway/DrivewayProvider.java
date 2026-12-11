@@ -254,9 +254,9 @@ public final class DrivewayProvider extends DocumentsProvider {
   }
 
   static String mimeOf(String name, String fallback) {
-    int dot = name.lastIndexOf('.');
-    if (dot >= 0) {
-      String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase());
+    String extension = FileTypes.extension(name);
+    if (extension != null) {
+      String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
       if (m != null) return m;
     }
     return fallback != null && !fallback.isEmpty() ? fallback : "application/octet-stream";
