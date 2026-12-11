@@ -637,7 +637,9 @@ final class Uploads {
     sending.remove(key(serverId, path));
     Logs.w("upload of " + name + " to " + s.label + " failed: " + last);
     Problems.observe(ctx, s, last);
-    failedWhy.put(key(serverId, path), Errors.explain(ctx, s, last));
+    // Worked out once: explaining an error also writes it to the log.
+    String why = Errors.explain(ctx, s, last);
+    failedWhy.put(key(serverId, path), why);
     channel(ctx);
     Intent retry = new Intent(ctx, RetryReceiver.class)
         .putExtra(EXTRA_SERVER, serverId).putExtra(EXTRA_PATH, path).putExtra(EXTRA_LOCAL, local.getPath());
@@ -649,8 +651,8 @@ final class Uploads {
     Notification n = new Notification.Builder(ctx, CHANNEL)
         .setSmallIcon(R.drawable.ic_server)
         .setContentTitle(ctx.getString(R.string.upload_failed, name, s.label))
-        .setContentText(Errors.explain(ctx, s, last))
-        .setStyle(new Notification.BigTextStyle().bigText(Errors.explain(ctx, s, last)))
+        .setContentText(why)
+        .setStyle(new Notification.BigTextStyle().bigText(why))
         .addAction(new Notification.Action.Builder(null, ctx.getString(R.string.try_again), pi).build())
         .addAction(new Notification.Action.Builder(null, ctx.getString(R.string.discard), di).build())
         .setAutoCancel(false)
