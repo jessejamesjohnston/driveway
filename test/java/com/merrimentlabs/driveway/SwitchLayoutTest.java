@@ -9,7 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The updates row's switch, by what is drawn (consistency rule 35): a Material 3 switch whose
+ * The updates row's switch, by what is drawn: a Material 3 switch whose
  * drawn track ends on the trailing icons' drawn edge. The icons' ink is read from the real vector
  * (res/drawable/ic_open_in_new.xml), the switch's track from SwitchSpec, which M3Switch draws.
  */

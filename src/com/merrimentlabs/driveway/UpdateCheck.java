@@ -130,7 +130,7 @@ final class UpdateCheck {
     s.put(KEY_ANNOUNCED, r.version);
   }
 
-  // The Settings row and the message bar (consistency rule 35).
+  // The Settings row and the message bar.
 
   /**
    * The row's line: it explains the row and never becomes the answer, which
@@ -161,9 +161,9 @@ final class UpdateCheck {
   enum Shown {
     /** Notifications can show: nothing more. */
     NOTHING,
-    /** The sentence of why, with Not now and Continue (consistency rule 17). */
+    /** The sentence of why, with Not now and Continue. */
     ASK,
-    /** Notifications can't show and Android no longer asks: the note, with Open Settings (rule 18). */
+    /** Notifications can't show and Android no longer asks: the note, with Open Settings. */
     OFF_NOTE
   }
 
@@ -232,7 +232,7 @@ final class UpdateCheck {
      * switch on, no sentence showing, and Driveway's notifications off at the app level (one
      * refusal, Not now, turned off later, refused for good). Without it the weekly check would
      * silently never run. notificationsShow is app-level only: a blocked App updates channel
-     * alone stays silent (rule 35) and only stops the weekly job ({@link #canNotify}).
+     * alone stays silent and only stops the weekly job ({@link #canNotify}).
      */
     boolean offNote(boolean weekly, boolean notificationsShow) {
       return weekly && !asking && !notificationsShow;
@@ -240,14 +240,14 @@ final class UpdateCheck {
   }
 
   /**
-   * The note's action (rule 18): "Allow notifications", which brings up Android's question
+   * The note's action: "Allow notifications", which brings up Android's question
    * directly, while Android would still ask; exactly "Open Settings" once it no longer does.
    */
   static int noteAction(boolean androidWillAsk) {
     return androidWillAsk ? R.string.allow_notifications : R.string.open_settings;
   }
 
-  /** The message bar's time before the accessibility-recommended timeout (rule 35): 6 s plain, 10 s with an action. */
+  /** The message bar's time before the accessibility-recommended timeout: 6 s plain, 10 s with an action. */
   static final int BAR_PLAIN_MS = 6_000, BAR_ACTION_MS = 10_000;
 
   /** Android's recommended timeout for a base time (AccessibilityManager.getRecommendedTimeoutMillis). */

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Checks, on an emulator, where the home screen's Add a server and Open Files are with a server
-# list longer than the screen (app-standard consistency rule 6). At phone sizes (360 x 640 dp,
+# list longer than the screen. At phone sizes (360 x 640 dp,
 # 412 x 915 dp, and 360 dp at 200% text) both are fully on screen before any scrolling, the list
 # is longer than what shows, and scrolled to the end the last card is fully visible above them;
 # Add a server starts on the bar's start padding and Open Files ends on its end padding (16 dp).

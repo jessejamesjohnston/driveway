@@ -272,7 +272,7 @@
   <string name="licenses_sub">The open-source software Driveway is built with</string>
   <string name="license">License</string>
   <string name="license_sub">Apache License 2.0</string>
-  <!-- The updates row (rule 35 as one two-target row): selecting the row checks now; its switch checks weekly.
+  <!-- The updates row (one two-target row): selecting the row checks now; its switch checks weekly.
        The answer goes to the message bar; the row's line never becomes it. Asks GitHub for the latest release, downloads nothing. -->
   <string name="update_check">Check for updates</string>
   <string name="update_weekly">Check weekly</string>

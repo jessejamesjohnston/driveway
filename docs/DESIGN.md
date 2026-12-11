@@ -267,8 +267,7 @@ soft tiles, a gear for Settings, "this device", no toasts.
   Nearby devices / Allow notifications when off), then the About block every
   Merriment Labs app shares (version, Merriment Labs, Source code, Privacy,
   Open-source notices, License, and Check for updates as one two-target row:
-  the row checks now, a switch at its end turns on the weekly check, consistency
-  rule 35), then Help and Contact, and the copyright line. The update check
+  the row checks now, a switch at its end turns on the weekly check), then Help and Contact, and the copyright line. The update check
   (`UpdateCheck`, `UpdateJob`) asks GitHub's public latest-release endpoint
   for the newest version, follows no redirect, and puts its answer in the
   page's message bar (`MessageBar`; its buttons are the next Tab stops after the

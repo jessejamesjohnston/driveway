@@ -2,7 +2,7 @@
 package com.merrimentlabs.driveway;
 
 /**
- * The keyboard's Tab order while the message bar shows (consistency rule 35): the bar sits at the
+ * The keyboard's Tab order while the message bar shows: the bar sits at the
  * bottom of the page, but its controls are the next stops after the row that asked ("Check for
  * updates"), before the switch and the rows below. Plain Java, so the JVM checks read the order.
  */

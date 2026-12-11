@@ -30,8 +30,8 @@ final class PermissionWhy {
   }
 
   /**
-   * Whether Android's answer to the app's own request means refused for good (consistency rule
-   * 18: recorded from the answer, never guessed): not granted, Android no longer offers a
+   * Whether Android's answer to the app's own request means refused for good (recorded from the
+   * answer, never guessed): not granted, Android no longer offers a
    * rationale, and either it offered one just before (the second "Don't allow") or the app had
    * asked before (Android answered without showing anything, since a refusal already stood). A
    * first question dismissed (Back, or tapping outside) is not a refusal for good.

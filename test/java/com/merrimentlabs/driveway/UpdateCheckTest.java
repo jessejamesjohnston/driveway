@@ -215,14 +215,14 @@ public final class UpdateCheckTest {
     String settings = java.nio.file.Files.readString(java.nio.file.Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
     String shows = PermissionsTest.body(settings, "private boolean notificationsShow()");
     check(shows.contains("areNotificationsEnabled()") && !shows.contains("getNotificationChannel") && !shows.contains("canNotify"),
-        "the note reads app-level notifications only: a blocked App updates channel alone shows no note (rule 35)");
+        "the note reads app-level notifications only: a blocked App updates channel alone shows no note");
     UpdateCheck.Ask nn = new UpdateCheck.Ask(new MapStore());
     nn.switchedOn(false, true);
     nn.notNow();
     check(nn.offNote(true, false) && UpdateCheck.noteAction(true) == R.string.allow_notifications,
         "Not now: the note, with Allow notifications");
 
-    // The message bar's time (rule 35): 6 s plain, 10 s with an action, each through Android's
+    // The message bar's time: 6 s plain, 10 s with an action, each through Android's
     // recommended timeout.
     check(UpdateCheck.barMillis(false, null) == 6_000, "a plain answer stays up 6 seconds");
     check(UpdateCheck.barMillis(true, null) == 10_000, "an answer with View release stays up 10 seconds");

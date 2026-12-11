@@ -211,11 +211,11 @@ public final class StringStyleTest {
     // Once a permission was refused for good, its button opens Android's Settings app, and says so
     // with the app's name, capital S.
     check("Open Settings".equals(byName.get("open_settings")), "the button for a permission refused for good says Open Settings: " + byName.get("open_settings"));
-    // About rows that leave the app, read out in the words every Merriment Labs app uses (rule 13).
+    // About rows that leave the app, read out in the words every Merriment Labs app uses.
     check("%1$s, %2$s, opens in browser".equals(byName.get("about_row_browser")) && "%1$s, %2$s, opens email".equals(byName.get("about_row_email")),
         "About rows that leave the app: \"<title>, <subtitle>, opens in browser\" and \"..., opens email\"");
-    // The updates row and its message bar, in the words every Merriment Labs app uses (rule 35,
-    // Bookmend's strings with Driveway's name).
+    // The updates row and its message bar, in the words every Merriment Labs app uses
+    // (Bookmend's strings with Driveway's name).
     String[][] updates = {
         {"update_check", "Check for updates"},
         {"update_weekly", "Check weekly"},

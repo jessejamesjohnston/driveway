@@ -13,13 +13,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The page's bottom message bar (consistency rule 35): a bar drawn inside the page, in the pinned
+ * The page's bottom message bar: a bar drawn inside the page, in the pinned
  * slot under the scrolling column, never a system toast and never a dialog. One message at a
  * time; a new one replaces the one showing.
  *
  * <ul>
  *   <li>It shows for Android's recommended time for its content (the person's "time to take
- *       action" setting): from 6 seconds, or 10 with an action (rule 35, UpdateCheck.barMillis).
+ *       action" setting): from 6 seconds, or 10 with an action (UpdateCheck.barMillis).
  *   <li>It is announced to screen readers when it appears.
  *   <li>Its action and its Close button take keyboard focus, and it stays while either has it.
  *   <li>It never takes focus when it appears. Its controls are the next Tab stops after the view

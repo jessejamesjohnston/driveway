@@ -7,7 +7,7 @@ package com.merrimentlabs.driveway;
  * 16dp thumb when off, 24dp when on, 28dp while pressed. Plain Java, so the layout test
  * (SwitchLayoutTest) checks what is drawn, not only the view's box.
  *
- * <p>Placement (consistency rule 35): the switch's DRAWN end edge meets the other rows' trailing
+ * <p>Placement: the switch's DRAWN end edge meets the other rows' trailing
  * icons' drawn edge. Those icons (Ui.external) are 24dp boxes at a card row's 8dp end padding, and
  * the glyph's ink stops 3dp short of its box; the switch's end margin is that gap. The chevron
  * aligns by its box, not its ink (see CHEVRON).

@@ -91,7 +91,7 @@ public final class PermissionsTest {
     check(n.contains("local network") && n.contains("over the internet") && !n.contains("at home"),
         "Nearby devices: local servers can't be found or opened, internet ones still work: " + n);
 
-    // "Refused for good" is recorded from Android's answer to Driveway's own request (rule 18),
+    // "Refused for good" is recorded from Android's answer to Driveway's own request,
     // never guessed from "asked before and no rationale now". Each case: what Android would do,
     // what turning the weekly switch on shows, and the note's action.
     // Never asked.

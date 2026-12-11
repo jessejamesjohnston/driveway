@@ -23,8 +23,8 @@ import android.widget.TextView;
  * why a server can't be reached or a failed save went unannounced), then the
  * About block every Merriment Labs app shares, in the same order: the app and
  * its version, Merriment Labs, Source code, Privacy, Open-source notices,
- * License, Check for updates with its weekly switch (one two-target row, rule
- * 35); then Driveway's Help and Contact; and the copyright line under the card.
+ * License, Check for updates with its weekly switch (one two-target row); then
+ * Driveway's Help and Contact; and the copyright line under the card.
  * A check's answer shows in the message bar at the bottom of the page.
  */
 public final class SettingsActivity extends Activity {
@@ -107,7 +107,7 @@ public final class SettingsActivity extends Activity {
   }
 
   /**
-   * The updates row (consistency rule 35), two targets as Android's Settings draws its Wi-Fi row:
+   * The updates row, two targets as Android's Settings draws its Wi-Fi row:
    * the row, "Check for updates", checks now when selected; a switch at its far end, behind a thin
    * divider, turns the weekly check on or off. Selecting the switch never starts a check, and
    * selecting the row never flips the switch. The row's line explains the row; the answer goes to
@@ -205,7 +205,7 @@ public final class SettingsActivity extends Activity {
     }
   }
 
-  /** The sentence before Android's question, with Not now and Continue at the end (rule 17). */
+  /** The sentence before Android's question, with Not now and Continue at the end. */
   private View askNotifications() {
     LinearLayout box = Ui.column(this);
     box.setPaddingRelative(Ui.dp(this, 56), 0, Ui.dp(this, 16), Ui.dp(this, 8));
@@ -230,7 +230,7 @@ public final class SettingsActivity extends Activity {
 
   /**
    * Whenever the switch is on and a notification can't show: what won't happen, and the way to
-   * fix it (rule 18): Allow notifications brings up Android's question while it would still ask,
+   * fix it: Allow notifications brings up Android's question while it would still ask,
    * Open Settings opens Driveway's notification settings once it no longer does.
    */
   private View notificationsOffNote() {
@@ -257,8 +257,8 @@ public final class SettingsActivity extends Activity {
 
   /**
    * Whether Driveway's notifications are on at the app level: the permission granted and
-   * notifications on. A blocked App updates channel alone shows no note (rule 35, after a
-   * refusal); it only stops the weekly job (UpdateCheck.canNotify).
+   * notifications on. A blocked App updates channel alone shows no note; it only stops
+   * the weekly job (UpdateCheck.canNotify).
    */
   private boolean notificationsShow() {
     NotificationManager nm = getSystemService(NotificationManager.class);
@@ -383,7 +383,7 @@ public final class SettingsActivity extends Activity {
 
   /**
    * A row that leaves the app says so to a screen reader, in the words every Merriment Labs app
-   * uses: "<title>, <subtitle>, opens in browser", or "..., opens email" (consistency rule 13).
+   * uses: "<title>, <subtitle>, opens in browser", or "..., opens email".
    */
   private LinearLayout leaves(LinearLayout row, int title, String subtitle, boolean email) {
     row.setContentDescription(getString(email ? R.string.about_row_email : R.string.about_row_browser, getString(title), subtitle));

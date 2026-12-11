@@ -35,7 +35,8 @@ public final class UpdateJob extends JobService {
   private static final long WEEK_MS = 7L * 24 * 60 * 60 * 1000;
   /**
    * The window at the end of each week in which the job may run. Without it the window is the
-   * whole week, so the first run could come right after the switch is turned on (rule 35: never).
+   * whole week, so the first run could come right after the switch is turned on, and turning
+   * it on must never start a check.
    */
   static final long FLEX_MS = 24L * 60 * 60 * 1000;
   static final String CHANNEL = "updates";

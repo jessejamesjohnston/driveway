@@ -6,7 +6,7 @@ import java.nio.file.Path;
 
 /**
  * Home screen: on a phone, Add a server and Open Files sit in the bar pinned above the system bar,
- * so they never scroll away however long the server list is (app-standard consistency rule 6).
+ * so they never scroll away however long the server list is.
  * On a window wide enough for two columns of server cards (tablet, laptop, an unfolded foldable)
  * they stay inline after the list, as before. The breakpoint is the cards' own (GridRows.columns).
  * tools/pinned-actions.sh checks the real layout on an emulator.
