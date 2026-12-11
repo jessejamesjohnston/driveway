@@ -143,7 +143,9 @@ final class Permissions {
   /**
    * An Allow button: Android's dialog for each of perms it still asks about
    * (the answer comes to onRequestPermissionsResult with requestCode), or,
-   * when every missing one was refused for good, Driveway's App info page.
+   * when every missing one was refused for good, the page in Android's
+   * settings that allows it: Driveway's notification settings when only
+   * notifications are missing, else its App info page.
    */
   static void allow(Activity a, int requestCode, String... perms) {
     List<String> missing = new ArrayList<>(), ask = new ArrayList<>();
@@ -155,6 +157,8 @@ final class Permissions {
     if (missing.isEmpty()) return;
     if (!ask.isEmpty()) {
       request(a, ask.toArray(new String[0]), requestCode);
+    } else if (missing.size() == 1 && NOTIFICATIONS.equals(missing.get(0))) {
+      notificationSettings(a);
     } else {
       appInfo(a);
     }
@@ -162,10 +166,15 @@ final class Permissions {
 
   /**
    * The label of an Allow button for p: allowRes while Android still shows its dialog, exactly
-   * "Open Settings" once p was refused for good (the button then opens App info, allow()).
+   * "Open Settings" once p was refused for good (the button then opens Android's settings, allow()).
    */
   static int allowLabel(Activity a, String p, int allowRes) {
     return canAsk(a, p) ? allowRes : R.string.open_settings;
+  }
+
+  /** Driveway's notification settings page in Android's settings. */
+  static void notificationSettings(Activity a) {
+    a.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
   }
 
   static void appInfo(Activity a) {

@@ -146,6 +146,22 @@ public final class PermissionsTest {
       check(!src.contains(".requestPermissions("), a + " asks only through Permissions.request");
     }
 
+    // Open Settings after a refusal for good: for notifications it opens Driveway's notification
+    // settings page, wherever the button is (the Permissions card, the note under the updates
+    // row); for Nearby devices, which has no page of its own, App info.
+    String allow = body(permsSrc, "  static void allow(");
+    int toNotifications = allow.indexOf("notificationSettings(a)"), toAppInfo = allow.indexOf("appInfo(a)");
+    check(allow.contains("NOTIFICATIONS.equals(missing.get(0))") && toNotifications > 0 && toNotifications < toAppInfo,
+        "Open Settings for notifications opens the notification settings page, for anything else App info");
+    String page = body(permsSrc, "  static void notificationSettings(");
+    check(page.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS") && page.contains("Settings.EXTRA_APP_PACKAGE, a.getPackageName()"),
+        "the notification settings page is Driveway's own");
+    String settingsSrc = Files.readString(Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
+    check(body(settingsSrc, "  private View permissionRow(").contains("Permissions.allow(this, ASK_NOTIFY, Manifest.permission.POST_NOTIFICATIONS)")
+        && body(settingsSrc, "  private View notificationsOffNote()").contains("Permissions.notificationSettings(this)")
+        && !settingsSrc.contains("ACTION_APP_NOTIFICATION_SETTINGS"),
+        "both Open Settings buttons for notifications on the Settings page open the same page");
+
     // Not now is remembered per permission.
     check(!PermissionWhy.putOffKey(nearby, PermissionWhy.For.ADDING).equals(PermissionWhy.putOffKey(notify, PermissionWhy.For.ADDING)),
         "and apart for each permission");

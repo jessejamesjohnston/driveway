@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -247,7 +246,7 @@ public final class SettingsActivity extends Activity {
       if (willAsk) {
         Permissions.request(this, new String[] {PermissionWhy.NOTIFICATIONS}, ASK_NOTIFY);
       } else {
-        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        Permissions.notificationSettings(this);
       }
     }));
     FrameLayout wrap = new FrameLayout(this);
@@ -324,7 +323,7 @@ public final class SettingsActivity extends Activity {
   /**
    * A permission and its state; when it's off, an Allow button under the words
    * (they keep the width at large text): Android's dialog while it still asks,
-   * App info once the permission was refused for good.
+   * Android's settings once the permission was refused for good (Permissions.allow).
    */
   private View permissionRow(int icon, int name, int state, boolean on) {
     LinearLayout r = Ui.cardRow(this, Ui.icon(this, icon, R.color.muted, 24), getString(name), getString(state), null, null);
