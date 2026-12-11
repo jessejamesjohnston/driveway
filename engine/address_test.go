@@ -201,9 +201,10 @@ var notAddress = map[string]string{
 	"drive.server_side_across_configs":    "a switch",
 }
 
-// TestAppAddressSettings: the settings the app treats as a server's address
-// (address_settings in the shared cases, which KindsTest holds the app's list
-// to) are all address settings by the rule here.
+// TestAppAddressSettings: address_settings in the shared cases is every
+// setting a service's form asks for above Connect that is an address by the
+// rule here, no more and no fewer. KindsTest holds the app's own list of
+// address settings to it, so a setting the rule takes can't go unseen there.
 func TestAppAddressSettings(t *testing.T) {
 	b, err := os.ReadFile("../test/address_cases.json")
 	if err != nil {
@@ -215,12 +216,31 @@ func TestAppAddressSettings(t *testing.T) {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Settings) == 0 {
-		t.Fatal("no address settings")
+	var catalog []backend
+	if err := json.Unmarshal([]byte(Backends()), &catalog); err != nil {
+		t.Fatal(err)
 	}
+	asked := map[string]bool{}
+	for _, b := range catalog {
+		for _, e := range b.Essentials {
+			if addressName.MatchString(e.Key) {
+				asked[e.Key] = true
+			}
+		}
+	}
+	if len(asked) < 5 {
+		t.Fatalf("only %d address settings on the forms", len(asked))
+	}
+	listed := map[string]bool{}
 	for _, name := range doc.Settings {
-		if !addressName.MatchString(name) {
-			t.Errorf("%s: the app takes it for an address, the address check doesn't", name)
+		listed[name] = true
+		if !asked[name] {
+			t.Errorf("%s: in address_settings, but no form asks for it as an address", name)
+		}
+	}
+	for name := range asked {
+		if !listed[name] {
+			t.Errorf("%s: a form asks for it and the address check takes it; add it to address_settings", name)
 		}
 	}
 }

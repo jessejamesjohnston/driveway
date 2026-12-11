@@ -342,6 +342,9 @@ public final class ErrorsTest {
       m = Errors.message(server("s3", "{\"provider\":\"Minio\",\"endpoint\":\"http://nas.local:9000\"}"), err("[network] dial tcp: i/o timeout"),
           onForm, () -> true, "The server");
       check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "S3 at a typed endpoint" + where + ": its address and port");
+      m = Errors.message(server("filescom", "{\"site\":\"nosuchsite\"}"), err("[network] dial tcp: lookup nosuchsite.files.com: no such host"),
+          onForm, () -> true, "The server");
+      check(m.res == (onForm ? R.string.err_no_host_form : R.string.err_no_host), "a site name that doesn't look up" + where + ": its spelling");
       m = Errors.message(server("webdav", "{\"url\":\"https://dav.example.com\"}"), err("[network] dial tcp: i/o timeout"), onForm, () -> true, "The server");
       check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "WebDAV" + where + ": its address and port");
       // The two setup failures that used to say only "couldn't finish connecting":

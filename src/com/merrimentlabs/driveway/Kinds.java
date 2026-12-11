@@ -269,12 +269,15 @@ final class Kinds {
   }
 
   /**
-   * Settings that hold the address a connection is made to: a Server or Address field, or a
-   * service's own endpoint. The one list in the app; the engine's own rule (addressName in
-   * address.go) accepts each of these, and test/address_cases.json holds the two together.
+   * Settings that hold the address a connection is made to: a Server or Address field, a site's
+   * name, or a service's own endpoint. The one list in the app. It has every setting a form asks
+   * for above Connect that the engine checks as an address (addressName in address.go;
+   * test/address_cases.json holds the two together), and hostname and server besides. The
+   * engine's rule also takes other address settings under More settings (a download address, a
+   * proxy); those are not counted here.
    */
   static final List<String> ADDRESS_KEYS =
-      Arrays.asList("host", "url", "endpoint", "api_url", "hostname", "namenode", "auth", "server");
+      Arrays.asList("host", "url", "endpoint", "api_url", "hostname", "namenode", "auth", "server", "site");
 
   /**
    * Whether the server's address is one the person typed (a Server or
