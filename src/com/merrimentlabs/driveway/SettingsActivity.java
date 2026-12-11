@@ -368,7 +368,7 @@ public final class SettingsActivity extends Activity {
     t.setTextIsSelectable(true);
     int pad = Ui.dp(this, 24);
     t.setPadding(pad, Ui.dp(this, 8), pad, 0);
-    new AlertDialog.Builder(this).setTitle(title).setView(t).setPositiveButton(android.R.string.ok, null).show();
+    new AlertDialog.Builder(this).setTitle(title).setView(t).setPositiveButton(R.string.close, null).show();
   }
 
   @Override

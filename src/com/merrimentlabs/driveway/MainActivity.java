@@ -620,7 +620,7 @@ public final class MainActivity extends Activity {
             Logs.w("can't remove " + s.label, e);
             new AlertDialog.Builder(this)
                 .setMessage(getString(R.string.remove_failed, s.label))
-                .setPositiveButton(android.R.string.ok, null)
+                .setPositiveButton(R.string.close, null)
                 .show();
           }
           showServers();
@@ -785,7 +785,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(a)
             .setTitle(R.string.no_files_title)
             .setMessage(R.string.no_files)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(R.string.close, null)
             .show();
       }
     }

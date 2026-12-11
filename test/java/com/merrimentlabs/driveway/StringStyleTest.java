@@ -244,6 +244,23 @@ public final class StringStyleTest {
     }
   }
 
+  /**
+   * Every word on a screen is Driveway's own, from strings.xml, where the rules above see it.
+   * Android's own strings (android.R.string) follow the system language, so a dialog button
+   * taken from them would be the one translated word in an English app.
+   */
+  private static void noScreenTextComesFromAndroidsOwnStrings() throws Exception {
+    List<String> found = new ArrayList<>();
+    for (String root : new String[] {"src", "src-debug"}) {
+      try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(java.nio.file.Path.of(root))) {
+        for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
+          if (java.nio.file.Files.readString(f).contains("android.R.string.")) found.add(f.toString());
+        }
+      }
+    }
+    check(found.isEmpty(), "no screen text comes from Android's own strings " + found);
+  }
+
   private static void everyAllowlistEntryNamesAStringAndSaysWhy(List<Entry> all) {
     Set<String> names = new HashSet<>();
     for (Entry e : all) names.add(e.name);
@@ -325,6 +342,7 @@ public final class StringStyleTest {
     everyStringFollowsTheWordingRules(all);
     everyAllowlistEntryNamesAStringAndSaysWhy(all);
     editingASavedServerSaysEdit(all);
+    noScreenTextComesFromAndroidsOwnStrings();
     theRulesCatchWhatTheyShould();
     theRulesLeaveGoodTextAlone();
     decodingUndoesAndroidEscapes();
