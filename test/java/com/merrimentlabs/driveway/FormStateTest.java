@@ -6,7 +6,8 @@ import java.nio.file.Path;
 
 /**
  * State the add and edit form keeps between steps, read from its source (the screen itself needs a
- * device): "Sign in again" holds for one attempt only.
+ * device): "Sign in again" holds for one attempt only; and a refused setting under a folded More
+ * settings is unfolded.
  */
 public final class FormStateTest {
   private static int failures;
@@ -35,6 +36,13 @@ public final class FormStateTest {
         "an attempt that doesn't start (busy, or the form refused) doesn't leave Sign in again set: "
             + count(before, "return;") + " ways out, " + count(before, "signInAgain = false;") + " take it back");
     check(count(server, "signInAgain = true;") == 3, "Sign in again is set in three places, each followed by an attempt");
+
+    // A refusal on a setting inside More settings while it is folded unfolds it before the field
+    // is marked and focused.
+    String refuse = PermissionsTest.body(server, "  private void refuse(IllegalArgumentException e)");
+    int unfold = refuse.indexOf("if (p == moreBox && moreBox.getVisibility() == View.GONE) toggleMore();");
+    check(unfold > 0 && unfold < refuse.indexOf("markProblem(") && unfold < refuse.indexOf("requestFocus()"),
+        "a refused setting under a folded More settings is unfolded before it is marked and focused");
 
     System.out.println(failures == 0 ? "FormStateTest: all passed" : "FormStateTest: " + failures + " failed");
     if (failures > 0) System.exit(1);

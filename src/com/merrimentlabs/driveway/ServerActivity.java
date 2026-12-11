@@ -1938,6 +1938,12 @@ public final class ServerActivity extends Activity implements Connection.Listene
    * cover the next field with the same sentence), else on the form's status line.
    */
   private void refuse(IllegalArgumentException e) {
+    // A refused setting folded away under More settings is unfolded first, or its sentence and
+    // the field itself would stay out of sight.
+    View refused = e instanceof Missing ? ((Missing) e).field : null;
+    for (android.view.ViewParent p = refused == null ? null : refused.getParent(); p != null; p = p.getParent()) {
+      if (p == moreBox && moreBox.getVisibility() == View.GONE) toggleMore();
+    }
     if (e instanceof Missing && ((Missing) e).field instanceof EditText
         && FormViews.problemLine((EditText) ((Missing) e).field) != null) {
       EditText field = (EditText) ((Missing) e).field;
