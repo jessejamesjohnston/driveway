@@ -180,10 +180,7 @@ public final class MainActivity extends Activity {
   }
 
   private static final int ASK_ADD = 1;
-  private static final int ASK_ADD_FOUND = 3;
   private static final int ASK_BANNER = 5;
-  /** A found server's Add, waiting for the permission answer. */
-  private Intent addFound;
 
   /**
    * Asks for what Driveway needs only when it first needs it: the first time
@@ -216,12 +213,7 @@ public final class MainActivity extends Activity {
   private final java.util.Set<String> askedThisRound = new java.util.HashSet<>();
 
   private void proceed(int what) {
-    if (what == ASK_ADD) {
-      startActivity(new Intent(this, ServerActivity.class));
-    } else if (what == ASK_ADD_FOUND && addFound != null) {
-      startActivity(addFound);
-      addFound = null;
-    }
+    if (what == ASK_ADD) startActivity(new Intent(this, ServerActivity.class));
   }
 
   private void startLooking() {
