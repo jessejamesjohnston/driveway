@@ -261,6 +261,66 @@ public final class StringStyleTest {
     check(found.isEmpty(), "no screen text comes from Android's own strings " + found);
   }
 
+  private static final Pattern COMMENT = Pattern.compile("(?s)/\\*.*?\\*/|(?m)^[ \\t]*//[^\\n]*$");
+  private static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\\n]|\\\\.)*)\"");
+
+  /**
+   * The wording in a Java or Go source file: its string literals with a space in them (a key or
+   * a setting's name has none), "a" + "b" read as one text, comments left out.
+   */
+  static List<String> wording(String source) {
+    String code = COMMENT.matcher(source).replaceAll("");
+    List<String> out = new ArrayList<>();
+    StringBuilder text = null;
+    int end = 0;
+    for (Matcher m = LITERAL.matcher(code); m.find(); end = m.end()) {
+      if (text != null && !code.substring(end, m.start()).trim().equals("+")) {
+        out.add(text.toString());
+        text = null;
+      }
+      if (text == null) text = new StringBuilder();
+      text.append(m.group(1));
+    }
+    if (text != null) out.add(text.toString());
+    out.removeIf(t -> !t.contains(" "));
+    out.replaceAll(t -> decodeAndroid("\"" + t + "\""));
+    return out;
+  }
+
+  /**
+   * The words on a server's form that are not in strings.xml follow the same rules: the form's
+   * own in Kinds.java, each service's name, labels and hints from the engine's catalog
+   * (engine/forms.go), and the sentences the engine's credential check answers with
+   * (engine/credentials.go), which the form shows as they are. Under More settings, a hint is the
+   * service library's own description, left as written.
+   */
+  private static void theFormsWordsFollowTheWordingRules() throws Exception {
+    Map<String, String> texts = new LinkedHashMap<>();
+    for (String file : new String[] {"src/com/merrimentlabs/driveway/Kinds.java", "engine/credentials.go"}) {
+      List<String> found = wording(java.nio.file.Files.readString(java.nio.file.Path.of(file)));
+      check(found.size() > 5, file + " read to " + found.size() + " texts");
+      for (String t : found) texts.put(file + ": " + t, t);
+    }
+    List<Kinds.Kind> services = Kinds.others();
+    check(services.size() > 30, "the catalog read to " + services.size() + " services");
+    for (Kinds.Kind k : services) {
+      texts.put(k.backend + " name", k.label);
+      texts.put(k.backend + " line", k.blurb);
+      texts.put(k.backend + " folder hint", k.folderHint);
+      for (Kinds.Field f : k.fields) {
+        texts.put(k.backend + " " + f.key + " label", f.label);
+        if (!f.advanced) texts.put(k.backend + " " + f.key + " hint", f.hint);
+      }
+    }
+    List<String> problems = new ArrayList<>();
+    for (Map.Entry<String, String> t : texts.entrySet()) {
+      if (t.getValue() == null) continue;
+      for (String v : violations(t.getValue()).values()) problems.add(t.getKey() + ": " + v + ": \"" + t.getValue() + "\"");
+    }
+    for (String p : problems) System.out.println("  " + p);
+    check(problems.isEmpty(), "the form's words outside strings.xml follow the wording rules (" + problems.size() + " don't)");
+  }
+
   private static void everyAllowlistEntryNamesAStringAndSaysWhy(List<Entry> all) {
     Set<String> names = new HashSet<>();
     for (Entry e : all) names.add(e.name);
@@ -300,6 +360,8 @@ public final class StringStyleTest {
       check(rules(lng).equals(Set.of(Rule.UNCONTRACTED)), "catches an uncontracted form: " + lng);
     }
     check(serialCommaMaybeMissing("Letters, numbers, dots and hyphens"), "warns of a missing serial comma");
+    check(wording("// \"not this\"\nf(\"key\", \"Leave it \" +\n    \"empty\", /* \"nor this\" */ \"It\\\"s set\");")
+        .equals(List.of("Leave it empty", "It\"s set")), "reads a source file's wording: joined, unescaped, no keys, no comments");
   }
 
   private static void theRulesLeaveGoodTextAlone() {
@@ -343,6 +405,7 @@ public final class StringStyleTest {
     everyAllowlistEntryNamesAStringAndSaysWhy(all);
     editingASavedServerSaysEdit(all);
     noScreenTextComesFromAndroidsOwnStrings();
+    theFormsWordsFollowTheWordingRules();
     theRulesCatchWhatTheyShould();
     theRulesLeaveGoodTextAlone();
     decodingUndoesAndroidEscapes();
