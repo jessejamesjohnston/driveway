@@ -67,8 +67,9 @@ func (l *requestLog) take() []string {
 
 // countedS3 sets up the server id as the S3 test server reached through a
 // local proxy that notes every request. The proxy leaves the Host header as
-// the engine sent it, since the request's signature covers it.
-func countedS3(t *testing.T, id string) *requestLog {
+// the engine sent it, since the request's signature covers it. more is any
+// further settings, as JSON members that each start with a comma.
+func countedS3(t *testing.T, id, more string) *requestLog {
 	t.Helper()
 	log := &requestLog{}
 	proxy := &httputil.ReverseProxy{Director: func(r *http.Request) {
@@ -81,7 +82,7 @@ func countedS3(t *testing.T, id string) *requestLog {
 		proxy.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	params := fmt.Sprintf(`{"provider":"Other","endpoint":%q,"access_key_id":"driveway","secret_access_key":"driveway-test"}`, srv.URL)
+	params := fmt.Sprintf(`{"provider":"Other","endpoint":%q,"access_key_id":"driveway","secret_access_key":"driveway-test"%s}`, srv.URL, more)
 	if err := SetRemote(id, "s3", params); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestS3ListingShowsServerTimesWithoutAskingPerObject(t *testing.T) {
 		t.Skip("set DRIVEWAY_SERVERS=1 with test/servers running")
 	}
 	const id = "t-s3-times"
-	log := countedS3(t, id)
+	log := countedS3(t, id, "")
 	dir := "dw-bucket/times-" + token()
 	defer Delete(id, dir)
 	earliest := time.Now().Add(-2 * time.Second)
@@ -168,8 +169,66 @@ func TestS3ListingShowsServerTimesWithoutAskingPerObject(t *testing.T) {
 		t.Errorf("0.txt: its details say %v and its listing %v", time.UnixMilli(one.MTime).UTC(), time.UnixMilli(many[0].MTime).UTC())
 	}
 
+	// A server set to skip the request for an object's details is not read
+	// this way: asking for the file's own time is then the one request that
+	// fetches the size.
+	const bare = "t-s3-times-bare"
+	countedS3(t, bare, `,"no_head_object":true`)
+	st, err = Stat(bare, dir+"/many/0.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(st), &one); err != nil {
+		t.Fatal(err)
+	}
+	if one.Size != int64(len("many/0.txt")) || one.MTime != longAgo.UnixMilli() {
+		t.Errorf("with no_head_object set, 0.txt's details are %s, want %d bytes at the file's own time", st, len("many/0.txt"))
+	}
+
 	// Only S3 servers are read this way: rclone's own setting, which covers
 	// every service, stays off.
+	if fs.GetConfig(context.Background()).UseServerModTime {
+		t.Error("rclone's own settings now use server times for every service")
+	}
+}
+
+// Which servers are opened to show the server's times: S3 ones, unless a
+// stored setting makes that change more than the time shown. Nothing here
+// connects to a server.
+func TestOnlyPlainS3ServersShowServerTimes(t *testing.T) {
+	const s3 = `"provider":"Other","access_key_id":"k","secret_access_key":"s"`
+	for i, c := range []struct {
+		name, backend, params string
+		empty                 []string // keys stored with an empty value, which SetRemote itself never stores
+		want                  bool
+	}{
+		{"s3", "s3", `{` + s3 + `}`, nil, true},
+		{"s3 with no_head_object", "s3", `{` + s3 + `,"no_head_object":true}`, nil, false},
+		{"s3 with decompress", "s3", `{` + s3 + `,"decompress":"true"}`, nil, false},
+		{"s3 with download_url", "s3", `{` + s3 + `,"download_url":"https://files.example.com"}`, nil, false},
+		{"s3 with object_lock_mode", "s3", `{` + s3 + `,"object_lock_mode":"GOVERNANCE"}`, nil, false},
+		{"s3 with object_lock_retain_until_date", "s3", `{` + s3 + `,"object_lock_retain_until_date":"2030-01-01T00:00:00Z"}`, nil, false},
+		{"s3 with object_lock_legal_hold_status", "s3", `{` + s3 + `,"object_lock_legal_hold_status":"ON"}`, nil, false},
+		{"s3 with each of them off or empty", "s3", `{` + s3 + `,"no_head_object":false,"decompress":"false"}`,
+			[]string{"download_url", "object_lock_mode", "object_lock_retain_until_date", "object_lock_legal_hold_status"}, true},
+		{"swift", "swift", `{}`, nil, false},
+		{"azureblob", "azureblob", `{}`, nil, false},
+		{"oracleobjectstorage", "oracleobjectstorage", `{}`, nil, false},
+		{"sftp", "sftp", `{"host":"127.0.0.1"}`, nil, false},
+		{"webdav", "webdav", `{"url":"http://127.0.0.1:8080","vendor":"other"}`, nil, false},
+	} {
+		id := fmt.Sprintf("t-times-%d", i)
+		if err := SetRemote(id, c.backend, c.params); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		t.Cleanup(func() { RemoveRemote(id) })
+		for _, k := range c.empty {
+			store.setQuiet(id, k, "")
+		}
+		if got := fs.GetConfig(settingsContext(id)).UseServerModTime; got != c.want {
+			t.Errorf("%s: opened to show server times: %v, want %v", c.name, got, c.want)
+		}
+	}
 	if fs.GetConfig(context.Background()).UseServerModTime {
 		t.Error("rclone's own settings now use server times for every service")
 	}

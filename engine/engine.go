@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -330,22 +331,59 @@ func connect(id string, gen int) connected {
 	return connected{f: cur}
 }
 
-// settingsContext is the context the server id is opened on: rclone's
-// settings as setup left them, except that an S3 server's files show the
-// time the server stored them. A listing carries that time. The file's own
-// time, which rclone keeps beside each object at upload, takes a request
-// per object to read, too many for Files to wait on in a large folder.
-// rclone's setting for this covers every service, and other object stores
-// read it too, so it is set on a copy that only this server's connection
-// sees.
+// settingsContext is the context the server id is opened on. It has no
+// deadline and is never canceled: context.Background(), or for an S3 server
+// that showsServerTimes a child of it that carries rclone's settings as
+// setup left them, changed so that the server's files show the time the
+// server stored them. A listing carries that time. The file's own time,
+// which rclone keeps beside each object at upload, takes a request per
+// object to read, too many for Files to wait on in a large folder. rclone's
+// setting for this covers every service, and other object stores read it
+// too, so it is set on a copy that only this server's connection sees.
 func settingsContext(id string) context.Context {
 	c := context.Background()
-	if t, _ := store.GetValue(id, "type"); t == "s3" {
+	if showsServerTimes(id) {
 		var ci *fs.ConfigInfo
 		c, ci = fs.AddConfig(c)
 		ci.UseServerModTime = true
 	}
 	return c
+}
+
+// showsServerTimes reports whether the server id is opened to show the time
+// the server stored each file: an S3 server, unless one of its settings
+// makes that change more than the time shown. Each setting is read the way
+// rclone reads it to open the server (the stored value unless the
+// environment sets one, else rclone's default), so a stored "false" or an
+// empty value counts as not set.
+//
+//   - no_head_object: rclone skips its request for an object's details, and
+//     asking for the file's own time is then what fetches the file's size.
+//   - decompress: that request is also what marks a gzip object's size as
+//     unknown; listed without it, the object shows its compressed size.
+//   - download_url: reads come from another host, and a read that reconnects
+//     compares that host's time for the file with the server's.
+//   - object_lock_mode, object_lock_retain_until_date and
+//     object_lock_legal_hold_status: a copy on the server stores a time with
+//     the new object instead of keeping the original's, and the time it
+//     stores has to be the file's own.
+func showsServerTimes(id string) bool {
+	ri, _, _, settings, err := fs.ConfigFs(id + ":")
+	if err != nil || ri.Name != "s3" {
+		return false
+	}
+	for _, k := range []string{"no_head_object", "decompress"} {
+		v, _ := settings.Get(k)
+		if on, err := strconv.ParseBool(v); err != nil || on {
+			return false
+		}
+	}
+	for _, k := range []string{"download_url", "object_lock_mode", "object_lock_retain_until_date", "object_lock_legal_hold_status"} {
+		if v, _ := settings.Get(k); v != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // Check connects to the server id and lists its top folder: the app's
