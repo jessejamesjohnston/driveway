@@ -167,11 +167,11 @@ func TestServiceAccountStorage(t *testing.T) {
 	if err := Check("t-gcs"); err != nil {
 		t.Fatal(err)
 	}
-	top, err := ListNow("t-gcs", "")
+	top, err := List("t-gcs", "")
 	if err != nil || !strings.Contains(top, "family-photos") {
 		t.Fatalf("buckets: %s %v", top, err)
 	}
-	files, err := ListNow("t-gcs", "family-photos")
+	files, err := List("t-gcs", "family-photos")
 	if err != nil || !strings.Contains(files, "beach.jpg") {
 		t.Fatalf("objects: %s %v", files, err)
 	}

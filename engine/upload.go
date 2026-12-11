@@ -22,14 +22,6 @@ import (
 	"github.com/rclone/rclone/fs/object"
 )
 
-// Upload writes the local file src to p on the server, without ever leaving
-// p half-written: it uploads to a temporary name beside p, checks the size,
-// then renames it over p. If anything fails, p is as it was.
-func Upload(id, p, src string) (err error) {
-	defer scrub(&err)
-	return UploadWithProgress(id, p, src, nil)
-}
-
 // Progress hears how far an upload has got.
 type Progress interface {
 	Update(done, total int64)
@@ -54,7 +46,10 @@ func (c *counter) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// UploadWithProgress is Upload, reporting progress to prog (which may be nil).
+// UploadWithProgress writes the local file src to p on the server, without
+// ever leaving p half-written: it uploads to a temporary name beside p, checks
+// the size, then renames it over p. If anything fails, p is as it was.
+// Progress is reported to prog (which may be nil).
 func UploadWithProgress(id, p, src string, prog Progress) (err error) {
 	defer scrub(&err)
 	in, err := os.Open(src)
@@ -70,20 +65,6 @@ func UploadWithProgress(id, p, src string, prog Progress) (err error) {
 	// Driveway was stopped writes over its own unfinished temporary file
 	// instead of leaving it.
 	return upload(ctx(), id, p, &counter{Reader: in, prog: prog, total: st.Size()}, st.Size(), st.ModTime(), src)
-}
-
-// Create makes an empty file at p (a save dialog's new document) within one
-// call's deadline: Files is waiting for the answer.
-func Create(id, p string) (err error) {
-	defer scrub(&err)
-	_, c, done, err := begin(id)
-	if err != nil {
-		return err
-	}
-	defer done()
-	w, cancel := op(c)
-	defer cancel()
-	return upload(w, id, p, bytes.NewReader(nil), 0, time.Now(), "create:"+p)
 }
 
 // createLimit bounds CreateNew's work once connected (looking for a free

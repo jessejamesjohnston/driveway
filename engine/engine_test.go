@@ -137,10 +137,12 @@ func conformance(t *testing.T, id, dir string) {
 		t.Fatalf("after folder move: %v", err)
 	}
 
-	// A save dialog's new file: empty, made within one call's deadline, and
-	// seen by the bounded listing.
-	must(Create(id, dir+"/new.txt"))
-	ls, err = ListNow(id, dir)
+	// A save dialog's new file: empty, and a listing shows it and no
+	// temporary file beside it.
+	if got, err := CreateNew(id, dir, "new.txt", false, ""); err != nil || got != "new.txt" {
+		t.Fatalf("new file: %s %v", got, err)
+	}
+	ls, err = List(id, dir)
 	must(err)
 	if !strings.Contains(ls, `"name":"new.txt","dir":false,"size":0`) || strings.Contains(ls, ".driveway-") {
 		t.Fatalf("after create: %s", ls)

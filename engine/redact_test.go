@@ -101,7 +101,7 @@ func TestEveryExportScrubs(t *testing.T) {
 			}
 		}
 	}
-	if n < 20 {
+	if n < 15 {
 		t.Errorf("only %d exported functions return an error", n)
 	}
 }

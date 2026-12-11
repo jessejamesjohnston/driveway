@@ -253,7 +253,7 @@ func TestEssentialsConnect(t *testing.T) {
 			if err := Check(id); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := ListNow(id, c.folder); err != nil {
+			if _, err := List(id, c.folder); err != nil {
 				t.Fatal(err)
 			}
 		})

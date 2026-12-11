@@ -59,30 +59,6 @@ func List(id, dir string) (_ string, err error) {
 	return string(b), nil
 }
 
-// ListNow is List within one call's deadline, for the app's synchronous
-// calls (picking a free name while Files waits for an answer).
-func ListNow(id, dir string) (_ string, err error) {
-	defer scrub(&err)
-	f, c, done, err := begin(id)
-	if err != nil {
-		return "", err
-	}
-	defer done()
-	w, cancel := op(c)
-	defer cancel()
-	es, err := f.List(w, clean(dir))
-	if err != nil {
-		return "", classify(err)
-	}
-	out := make([]entry, 0, len(es))
-	for _, e := range es {
-		out = append(out, toEntry(e))
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	b, _ := json.Marshal(out)
-	return string(b), nil
-}
-
 // Stat returns one entry as JSON.
 func Stat(id, p string) (_ string, err error) {
 	defer scrub(&err)

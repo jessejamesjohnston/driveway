@@ -18,26 +18,8 @@ import (
 	"github.com/rclone/rclone/fs/walk"
 )
 
-// Mkdir makes the folder p and any missing parents.
-func Mkdir(id, p string) (err error) {
-	defer scrub(&err)
-	f, c, done, err := begin(id)
-	if err != nil {
-		return err
-	}
-	defer done()
-	w, cancel := op(c)
-	defer cancel()
-	return classify(f.Mkdir(w, clean(p)))
-}
-
-// Delete removes the file or folder p; a folder goes with everything in it.
-func Delete(id, p string) (err error) {
-	defer scrub(&err)
-	return DeleteWithin(id, p, 0)
-}
-
-// DeleteWithin is Delete within what is left of Files' wait (beginWithin).
+// DeleteWithin removes the file or folder p; a folder goes with everything in
+// it. It works within what is left of Files' wait (beginWithin).
 func DeleteWithin(id, p string, budgetMs int64) (err error) {
 	defer scrub(&err)
 	f, call, done, err := beginWithin(id, budgetMs)
@@ -103,33 +85,23 @@ func free(c context.Context, f fs.Fs, p string) error {
 	return err
 }
 
-// Move moves the file or folder from to to (Files' move). It fails if to
-// exists. A folder on a service with no folder rename (object stores) fails
-// at once with [unsupported]: Files then moves what's inside one by one
-// (each file on the server, by Move) and deletes the emptied folder, so no
-// single call has to move a whole folder inside Files' time limit.
-func Move(id, from, to string) (err error) {
-	defer scrub(&err)
-	return move(id, from, to, false, 0)
-}
-
-// MoveWithin is Move within what is left of Files' wait (beginWithin).
+// MoveWithin moves the file or folder from to to (Files' move), within what
+// is left of Files' wait (beginWithin). It fails if to exists. A folder on a
+// service with no folder rename (object stores) fails at once with
+// [unsupported]: Files then moves what's inside one by one (each file on the
+// server, by MoveWithin) and deletes the emptied folder, so no single call has
+// to move a whole folder inside Files' time limit.
 func MoveWithin(id, from, to string, budgetMs int64) (err error) {
 	defer scrub(&err)
 	return move(id, from, to, false, budgetMs)
 }
 
-// Rename renames the file or folder from to to. Files has no other way to
-// rename, so a folder on a service with no folder rename is moved here, one
-// object at a time on the server, but only when it is small enough to
-// finish well inside Files' time limit: a bigger one fails with [toobig]
-// before anything moves, rather than stopping half way.
-func Rename(id, from, to string) (err error) {
-	defer scrub(&err)
-	return move(id, from, to, true, 0)
-}
-
-// RenameWithin is Rename within what is left of Files' wait (beginWithin).
+// RenameWithin renames the file or folder from to to, within what is left of
+// Files' wait (beginWithin). Files has no other way to rename, so a folder on
+// a service with no folder rename is moved here, one object at a time on the
+// server, but only when it is small enough to finish well inside Files' time
+// limit: a bigger one fails with [toobig] before anything moves, rather than
+// stopping half way.
 func RenameWithin(id, from, to string, budgetMs int64) (err error) {
 	defer scrub(&err)
 	return move(id, from, to, true, budgetMs)

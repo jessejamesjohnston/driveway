@@ -41,12 +41,11 @@ type afFaults struct {
 	// pre runs before an operation and fails it with its error; post runs
 	// after the operation succeeded and replaces its answer with its error.
 	pre, post func(c afCall) error
-	disable   []string               // features the server lacks: Move, Copy, DirMove, Purge, About
+	disable   []string               // features the server lacks: Move, Copy, DirMove, Purge
 	hide      func(name string) bool // entries a listing leaves out
 	putDrop   bool                   // a Put failed by post returns no object
 	putExtra  int64                  // added to the size a Put reports storing
 	stream    func(n int, rc io.ReadCloser) io.ReadCloser
-	about     *fs.Usage
 	shut      chan fs.Fs // connections closed by Shutdown
 	bucket    bool       // an object store's buckets: the top folders
 }
@@ -55,7 +54,7 @@ type afFaults struct {
 // folder, whichever folder the connection was made on.
 type afCall struct {
 	ctx      context.Context
-	op       string // newfs, list, newobject, put, open, remove, move, copy, dirmove, purge, mkdir, rmdir, about
+	op       string // newfs, list, newobject, put, open, remove, move, copy, dirmove, purge, mkdir, rmdir
 	path, to string // to: the destination of move, copy and dirmove
 	n        int    // this op's call number, from 1
 }
@@ -288,13 +287,6 @@ func (f *afFs) Purge(ctx context.Context, dir string) error {
 	return f.k.after(c)
 }
 
-func (f *afFs) About(ctx context.Context) (*fs.Usage, error) {
-	if _, err := f.k.before(ctx, "about", "", ""); err != nil {
-		return nil, err
-	}
-	return f.k.about, nil
-}
-
 func (f *afFs) Shutdown(ctx context.Context) error {
 	if f.k.shut != nil {
 		select {
@@ -488,7 +480,7 @@ func TestFaultyServerClean(t *testing.T) {
 	if got := k.names(t, "e"); strings.Join(got, ",") != "b.txt,c.txt" {
 		t.Fatalf("after the folder rename: %v", got)
 	}
-	ls, err := ListNow(id, "e")
+	ls, err := List(id, "e")
 	must(err)
 	if !strings.Contains(ls, `"name":"b.txt"`) || !strings.Contains(ls, `"mime":"text/plain`) {
 		t.Fatalf("listing: %s", ls)
@@ -522,23 +514,16 @@ func TestNoSuchServer(t *testing.T) {
 	const id = "a-never-added"
 	_, err := List(id, "")
 	afWant(t, err, "notfound", "no server")
-	_, err = ListNow(id, "")
-	afWant(t, err, "notfound", "no server")
 	_, err = Stat(id, "x")
 	afWant(t, err, "notfound", "no server")
 	_, err = Open(id, "x")
 	afWant(t, err, "notfound", "no server")
-	afWant(t, Create(id, "x"), "notfound", "no server")
 	afWant(t, Upload(id, "x", local(t, []byte("x"))), "notfound", "no server")
-	afWant(t, Mkdir(id, "x"), "notfound", "no server")
 	afWant(t, Delete(id, "x"), "notfound", "no server")
 	afWant(t, Move(id, "x", "y"), "notfound", "no server")
 	afWant(t, Copy(id, "x", "y"), "notfound", "no server")
 	_, err = CreateNew(id, "", "x", false, "")
 	afWant(t, err, "notfound", "no server")
-	if s := Space(id); s != "" {
-		t.Fatalf("space of no server: %q", s)
-	}
 }
 
 // reset closes SFTP's and SMB's connections (the next call opens new ones)
@@ -727,15 +712,13 @@ func TestOneDeadlinePerCall(t *testing.T) {
 		kind, msg string
 	}{
 		{"stat", "newobject", func(id string) error { _, err := Stat(id, "a.txt"); return err }, "network", "deadline"},
-		{"listing", "list", func(id string) error { _, err := ListNow(id, ""); return err }, "network", "deadline"},
 		{"open", "newobject", func(id string) error { _, err := Open(id, "a.txt"); return err }, "network", "deadline"},
-		{"create", "put", func(id string) error { return Create(id, "new.txt") }, "network", "deadline"},
 		{"new document", "put", func(id string) error { _, err := CreateNew(id, "", "new.txt", false, ""); return err }, "network", "deadline"},
-		{"new folder", "mkdir", func(id string) error { return Mkdir(id, "d") }, "network", "deadline"},
+		{"new folder", "mkdir", func(id string) error { _, err := CreateNew(id, "", "d", true, ""); return err }, "network", "deadline"},
 		{"delete", "remove", func(id string) error { return Delete(id, "a.txt") }, "network", "deadline"},
 		{"move", "move", func(id string) error { return Move(id, "a.txt", "b.txt") }, "network", "deadline"},
 		{"folder rename", "move", func(id string) error { return Rename(id, "from", "to") }, "partway", "stopped part way"},
-		{"copy", "copy", func(id string) error { return Copy(id, "a.txt", "b.txt") }, "network", "deadline"},
+		{"copy", "copy", func(id string) error { _, err := CopyNew(id, "a.txt", "", "b.txt", 0); return err }, "network", "deadline"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			shortCalls(t, limit)
@@ -953,8 +936,6 @@ func TestListAndStatFailures(t *testing.T) {
 		return nil
 	}
 	_, err := List(id, "d")
-	afWant(t, err, "network", "connection reset")
-	_, err = ListNow(id, "d")
 	afWant(t, err, "network", "connection reset")
 	_, err = Stat(id, "d/missing")
 	afWant(t, err, "network", "connection reset")
@@ -1696,39 +1677,6 @@ func TestCopyFailures(t *testing.T) {
 	afWant(t, Copy(id, "big.bin", "big2.bin"), "unsupported", "too big")
 	if n := k.count("copy"); n != 2 {
 		t.Fatalf("%d copies started, want 2", n)
-	}
-}
-
-// Space reports total and free bytes only when the service gives both.
-func TestSpace(t *testing.T) {
-	id, k := afServer(t)
-	total, free := int64(1000), int64(250)
-	k.about = &fs.Usage{Total: &total, Free: &free}
-	if s := Space(id); s != `{"free":250,"total":1000}` {
-		t.Fatalf("space %q", s)
-	}
-	k.about = &fs.Usage{Free: &free}
-	if s := Space(id); s != "" {
-		t.Fatalf("space without a total: %q", s)
-	}
-	k.about = nil
-	if s := Space(id); s != "" {
-		t.Fatalf("space without an answer: %q", s)
-	}
-	k.about = &fs.Usage{Total: &total, Free: &free}
-	k.pre = func(c afCall) error {
-		if c.op == "about" {
-			return afErr("connection reset by peer")
-		}
-		return nil
-	}
-	if s := Space(id); s != "" {
-		t.Fatalf("space after a failure: %q", s)
-	}
-	k.pre = nil
-	k.disable = []string{"About"}
-	if s := Space(id); s != "" {
-		t.Fatalf("space on a service that doesn't say: %q", s)
 	}
 }
 

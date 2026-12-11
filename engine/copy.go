@@ -2,11 +2,10 @@
 
 package engine
 
-// Copies on the server itself, and a server's free space.
+// Copies on the server itself.
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -20,19 +19,6 @@ import (
 // disk) could take longer, so Files copies those itself, through the device,
 // where there is no such limit.
 const copyLimit = 512 << 20
-
-// Copy copies the file from to to on the server itself, without the bytes
-// passing through the device. It fails with [unsupported] when the service
-// can't (SMB, FTP, NFS, folders); the app then copies the ordinary way.
-func Copy(id, from, to string) (err error) {
-	defer scrub(&err)
-	f, call, done, err := begin(id)
-	if err != nil {
-		return err
-	}
-	defer done()
-	return copyTo(call, f, id, clean(from), clean(to))
-}
 
 // CopyNew copies the file from into the folder dir on the server, under
 // name or, when that is taken, "name (1).ext" and so on, as Android's own
@@ -110,22 +96,4 @@ func copyTo(call context.Context, f fs.Fs, id, from, to string) error {
 		return classify(err)
 	}
 	return nil
-}
-
-// Space returns {"total":..,"free":..} in bytes, or "" if the service doesn't say.
-func Space(id string) string {
-	f, err := remote(ctx(), id)
-	if err != nil {
-		return ""
-	}
-	about := f.Features().About
-	if about == nil {
-		return ""
-	}
-	u, err := about(ctx())
-	if err != nil || u == nil || u.Total == nil || u.Free == nil {
-		return ""
-	}
-	b, _ := json.Marshal(map[string]int64{"total": *u.Total, "free": *u.Free})
-	return string(b)
 }
