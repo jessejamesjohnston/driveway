@@ -47,8 +47,8 @@ public final class SettingsActivity extends Activity {
   private boolean checking;
   /** The sentence was just answered: focus goes to what replaces it (UpdateCheck.focusAfter). */
   private boolean answered;
-  /** The sentence's Continue, or the note's action, while either shows. */
-  private View askFocus, noteAction;
+  /** The sentence's Not now and Continue, or the note's action, while they show. */
+  private View askNotNow, askFocus, noteAction;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -203,7 +203,9 @@ public final class SettingsActivity extends Activity {
     if (!line.contentEquals(updateLine.getText())) updateLine.setText(line);
     updateRow.setContentDescription(getString(R.string.update_check) + ", " + line);
     boolean focusWasUnder = underUpdates.hasFocus();
+    boolean onNotNow = askNotNow != null && askNotNow.hasFocus();
     underUpdates.removeAllViews();
+    askNotNow = null;
     askFocus = null;
     noteAction = null;
     if (ask.asking()) {
@@ -212,7 +214,7 @@ public final class SettingsActivity extends Activity {
       underUpdates.addView(notificationsOffNote());
     }
     switch (UpdateCheck.focusAfter(focusWasUnder, answered, ask.asking(), noteAction != null)) {
-      case SENTENCE: askFocus.requestFocus(); break;
+      case SENTENCE: (onNotNow ? askNotNow : askFocus).requestFocus(); break;
       case NOTE: noteAction.requestFocus(); break;
       case SWITCH: weekly.requestFocus(); break;
       default: break;
@@ -228,11 +230,12 @@ public final class SettingsActivity extends Activity {
     LinearLayout row = Ui.row(this);
     row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
     row.setPadding(0, Ui.dp(this, 8), 0, 0);
-    row.addView(Ui.flat(this, getString(R.string.not_now), v -> {
+    askNotNow = Ui.flat(this, getString(R.string.not_now), v -> {
       ask.notNow();
       answered = true;
       showUpdates();
-    }));
+    });
+    row.addView(askNotNow);
     LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
         LinearLayout.LayoutParams.WRAP_CONTENT);
     gap.setMarginStart(Ui.dp(this, 8));

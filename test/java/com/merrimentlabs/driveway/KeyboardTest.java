@@ -18,8 +18,8 @@ public final class KeyboardTest {
 
   public static void main(String[] args) throws Exception {
     // Escape closes the sentence before a permission dialog in one press. The dialog can't be
-    // cancelled (a stray tap outside must not answer it), and such a dialog ignores Escape: the
-    // first press only cleared the button's focus. It handles Escape itself, closes, asks nothing
+    // cancelled (a stray tap outside must not answer it), and such a dialog ignores Escape: a press
+    // only clears the focused button's focus. It handles Escape itself, closes, asks nothing
     // and remembers nothing, and the add flow starts over next time (its round of asks cleared).
     String perms = Files.readString(Path.of("src/com/merrimentlabs/driveway/Permissions.java"));
     String explain = PermissionsTest.body(perms, "  static void explainThenAsk(Activity a, String p, PermissionWhy.For what, int requestCode, Runnable notNow,");
@@ -53,6 +53,9 @@ public final class KeyboardTest {
     int had = show.indexOf("underUpdates.hasFocus()"), cleared = show.indexOf("underUpdates.removeAllViews()");
     check(had >= 0 && cleared > had, "showUpdates reads whether focus was under the row before it rebuilds it");
     check(show.contains("UpdateCheck.focusAfter(") && show.contains("requestFocus()"), "and then puts focus where focusAfter says");
+    int onNotNow = show.indexOf("askNotNow.hasFocus()");
+    check(onNotNow >= 0 && onNotNow < cleared && show.contains("(onNotNow ? askNotNow : askFocus).requestFocus()"),
+        "a rebuilt sentence keeps focus on the button that had it, so Enter never turns Not now into Continue");
 
     System.out.println(failures == 0 ? "KeyboardTest: all passed" : "KeyboardTest: " + failures + " failed");
     if (failures > 0) System.exit(1);

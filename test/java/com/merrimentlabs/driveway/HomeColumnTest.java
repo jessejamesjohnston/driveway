@@ -31,8 +31,8 @@ public final class HomeColumnTest {
     check(content(720) == 672, "from a 720dp window on, the content is the full 672dp");
     check(content(360) == 328, "a phone keeps its 16dp sides");
     // Two columns of cards still fit at normal text size, so the buttons stay inline beside each
-    // other on a wide window; above 125% text the cards take one column and the buttons the pinned
-    // bar, as they already did at 200% on the wider page.
+    // other on a wide window. Above 125% text two columns no longer fit 672dp: the cards take one
+    // column and the buttons the pinned bar, so they never scroll away however long the list.
     check(!HomeLayout.pinnedAt(1280, 1f) && !HomeLayout.pinnedAt(1280, 1.25f), "a wide window at up to 125% text: two columns, buttons inline");
     check(HomeLayout.pinnedAt(1280, 1.3f) && HomeLayout.pinnedAt(1280, 2f), "above 125% text: one column, buttons pinned");
     String ui = Files.readString(Path.of("src/com/merrimentlabs/driveway/Ui.java"));
