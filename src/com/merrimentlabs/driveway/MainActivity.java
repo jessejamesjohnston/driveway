@@ -203,7 +203,8 @@ public final class MainActivity extends Activity {
         continue;
       }
       askedThisRound.add(p);
-      Permissions.explainThenAsk(this, p, PermissionWhy.For.ADDING, then, () -> withPermissions(then));
+      // Escape closes the sentence: adding stops there, and the next Add a server asks from the start.
+      Permissions.explainThenAsk(this, p, PermissionWhy.For.ADDING, then, () -> withPermissions(then), askedThisRound::clear);
       return;
     }
     askedThisRound.clear();

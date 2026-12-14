@@ -36,6 +36,12 @@ final class Permissions {
    * (Settings keeps an Allow for it).
    */
   static void explainThenAsk(Activity a, String p, PermissionWhy.For what, int requestCode, Runnable notNow) {
+    explainThenAsk(a, p, what, requestCode, notNow, () -> {});
+  }
+
+  /** The same; closed runs when Escape closes the dialog without an answer. */
+  static void explainThenAsk(Activity a, String p, PermissionWhy.For what, int requestCode, Runnable notNow,
+      Runnable closed) {
     android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
     android.widget.LinearLayout box = Ui.column(a);
     box.setPadding(Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 16));
@@ -60,6 +66,17 @@ final class Permissions {
     row.addView(go, gap);
     box.addView(row);
     dialog[0] = new android.app.AlertDialog.Builder(a).setView(box).setCancelable(false).show();
+    // Escape closes it in one press, as Escape closes any dialog, asking nothing and remembering
+    // nothing. The dialog can't be cancelled (a stray tap beside it must not answer it), and such
+    // a dialog ignores Escape, whose first press then only cleared the button's focus.
+    dialog[0].setOnKeyListener((d, keyCode, e) -> {
+      if (keyCode != android.view.KeyEvent.KEYCODE_ESCAPE || !e.hasNoModifiers()) return false;
+      if (e.getAction() == android.view.KeyEvent.ACTION_UP && dialog[0].isShowing()) {
+        d.dismiss();
+        closed.run();
+      }
+      return true;
+    });
     // For keyboard users, Enter continues.
     go.post(go::requestFocus);
   }
