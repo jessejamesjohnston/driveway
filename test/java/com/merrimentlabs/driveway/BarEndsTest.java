@@ -19,7 +19,7 @@ public final class BarEndsTest {
   /** The second button's end edge in a bar of a window this wide, as the screen decides. */
   private static int secondEnd(int windowDp, float text, int first, int second) {
     int inner = windowDp - 2 * (windowDp < 600 ? 16 : 24);
-    boolean apart = HomeLayout.endsApart(HomeLayout.pinned(Math.min(inner, 1040), 1f, text), 2);
+    boolean apart = HomeLayout.endsApart(HomeLayout.pinned(Math.min(inner, HomeLayout.PAGE_DP - 48), 1f, text), 2);
     int[][] p = FlowLines.place(new int[] {first, second}, inner, 4, apart);
     return p[0][1] + second;
   }

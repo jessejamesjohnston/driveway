@@ -31,7 +31,7 @@ public final class PinActionsTest {
     // The same breakpoint as the cards: pinned exactly when they fit one column.
     for (int w = 300; w <= 1400; w += 7) {
       for (float s : new float[] {1f, 1.3f, 2f}) {
-        int side = w < 600 ? 16 : 24, inner = Math.min(w, 1040) - 2 * side;
+        int side = w < 600 ? 16 : 24, inner = Math.min(w, HomeLayout.PAGE_DP) - 2 * side;
         boolean one = GridRows.columns(inner, HomeLayout.CARD_COLUMN_DP, HomeLayout.GAP_DP, s, 2) == 1;
         if (one != HomeLayout.pinnedAt(w, s)) check(false, "pinned exactly when the cards are one column, at " + w + " dp, text " + s);
       }
@@ -40,7 +40,7 @@ public final class PinActionsTest {
         && GridRows.columns(600, 264, 12, 2f, 2) == 1, "the cards' columns: one under two widths, two at 600, one again at 200% text");
 
     String main = Files.readString(Path.of("src/com/merrimentlabs/driveway/MainActivity.java"));
-    check(main.contains("Ui.pageWithBar(this, WIDE_PAGE)"), "the home screen has the pinned bar (the list scrolls above it, its last card never under it)");
+    check(main.contains("Ui.pageWithBar(this, Ui.PAGE_WIDTH)"), "the home screen has the pinned bar (the list scrolls above it, its last card never under it)");
     String place = PermissionsTest.body(main, "private void placeActions(boolean pin)");
     check(place.contains("page.bar.addView(actions") && place.contains("col.addView(actions"),
         "the same buttons move between the bar and the list, never copied");

@@ -18,8 +18,8 @@ hand-built Java views, so each behavior below names the class that provides it.
     windows. The kind tiles in Add a server: as many as fit at 150dp, up to four.
   - `Columns`: a form's Server and Sign in groups side by side in an expanded window only (840dp
     and wider, the window's own width from `WindowMetrics`), stacked below that.
-- **A readable width on wide windows.** Pages center a column of at most 720dp (the home screen
-  1040dp, for its two columns of cards). Side margins are 16dp in a compact window and 24dp
+- **A readable width on wide windows.** Pages center a column of at most 720dp, the home screen
+  included (its two columns of cards fit in it at normal text size). Side margins are 16dp in a compact window and 24dp
   otherwise.
 - **Two panes only where they help.** The home screen's two columns of cards, yes. A
   list-and-detail layout (a server's form beside the list) is deliberately left out: the cards

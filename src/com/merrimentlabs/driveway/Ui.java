@@ -43,7 +43,7 @@ final class Ui {
   private Ui() {}
 
   /** Text column width on a page (forms, settings), unless a page asks for more. */
-  static final int PAGE_WIDTH = 720;
+  static final int PAGE_WIDTH = HomeLayout.PAGE_DP;
 
   /** The site's ease out: cubic-bezier(0.22, 1, 0.36, 1). */
   static final PathInterpolator EASE_OUT = new PathInterpolator(0.22f, 1f, 0.36f, 1f);

@@ -37,15 +37,14 @@ import java.util.List;
 public final class MainActivity extends Activity {
   static final String LOCAL_NETWORK = Permissions.LOCAL_NETWORK;
 
-  /** The page's width; wide enough for two columns of cards in an expanded window. */
-  private static final int WIDE_PAGE = HomeLayout.WIDE_PAGE_DP;
   /**
    * Each card column's least width: two columns from a 600dp window (small
    * tablets, half-width desktop windows). A 600dp window
    * leaves 552dp inside the page's 24dp sides; two columns and the 12dp gap
    * take 540, which leaves 12dp for a side inset (a display cutout). Large
-   * text widens the column (Layouts.Grid), so at 200% the cards stay in one
-   * column until about 850dp.
+   * text widens the column (Layouts.Grid): above 125% the two columns no
+   * longer fit the page's 672dp, so the cards stay in one column at any
+   * window width.
    */
   static final int CARD_COLUMN = HomeLayout.CARD_COLUMN_DP;
 
@@ -74,7 +73,7 @@ public final class MainActivity extends Activity {
     // The weekly update check's job, in line with the switch (a job from an
     // older version, which wasn't kept across a restart, is replaced).
     UpdateJob.sync(this);
-    page = Ui.pageWithBar(this, WIDE_PAGE);
+    page = Ui.pageWithBar(this, Ui.PAGE_WIDTH);
     col = page.col;
     setTitle(R.string.app_name);
 

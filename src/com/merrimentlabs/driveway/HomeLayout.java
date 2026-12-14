@@ -13,8 +13,12 @@ final class HomeLayout {
   /** The server cards' narrowest column and the gap between cards, in dp. */
   static final int CARD_COLUMN_DP = 264;
   static final int GAP_DP = 12;
-  /** The home page's widest column, in dp. */
-  static final int WIDE_PAGE_DP = 1040;
+  /**
+   * The home page's widest column, in dp, side padding included: the family's page column, as on
+   * the Add screens and Settings, so the content is at most 672dp. Two columns of cards still fit
+   * in it at normal text size.
+   */
+  static final int PAGE_DP = 720;
 
   /** For the page column's inner width in pixels: whether the buttons sit in the pinned bar. */
   static boolean pinned(int columnPx, float density, float fontScale) {
@@ -22,12 +26,12 @@ final class HomeLayout {
   }
 
   /**
-   * The same for a window windowDp wide: the page's column is at most WIDE_PAGE_DP, less its side
+   * The same for a window windowDp wide: the page's column is at most PAGE_DP, less its side
    * margins (16dp under 600dp, 24dp otherwise, as Ui.pageWithBar sets them).
    */
   static boolean pinnedAt(int windowDp, float fontScale) {
     int side = windowDp < 600 ? 16 : 24;
-    return pinned(Math.min(windowDp, WIDE_PAGE_DP) - 2 * side, 1f, fontScale);
+    return pinned(Math.min(windowDp, PAGE_DP) - 2 * side, 1f, fontScale);
   }
 
   /**
