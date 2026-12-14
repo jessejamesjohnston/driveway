@@ -4,6 +4,64 @@ What changed in each version of Driveway, for people who use it. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the app's own numbering.
 Versions before 0.3.0 were private test builds, were not published and are not listed.
 
+## [0.3.3] - 2026-12-14
+
+Version 0.3.3.
+
+### Changed
+- On a tablet, an unfolded foldable or a laptop, the home screen now sits in a centered column as
+  wide as Add a server and Settings, instead of spreading across a wide window. At 100% and 115%
+  text the server cards still sit in two columns, with **Add a server** and **Open Files** after
+  the list. At 130% text and above, the cards take one column at any window width, and Add a
+  server and Open Files move to the bar pinned at the bottom of the screen, as on a phone. Before,
+  a wide window kept two columns and the buttons after the list at every text size.
+- With no servers yet, the title and the sentence under the house are centered under it.
+- On Add a server, "Step 1 of 3" and the line under it start on the same edge as the section
+  labels.
+- An S3 server's folders open faster: Driveway no longer asks the server about each file before
+  Files can show the folder. The date shown for an S3 file is when the server stored it, so a
+  rename or a move shows the time of that rename or move. An S3 server with `no_head_object`,
+  `decompress`, `download_url` or an Object Lock setting lists as before, with each file's own
+  time.
+- Open Settings on the Permissions card, once notifications were refused for good, opens
+  Driveway's notification settings, as the note under Check for updates does. Before, it opened
+  App info, one step short of the switch.
+- The notices for a server that couldn't be removed, for a device with no Files app, and for a
+  missing browser or email app say **Close**, like Driveway's other notices, instead of OK.
+- With Nearby devices off, an OpenStack Swift server whose sign-in address is on your local
+  network now gets the Nearby devices message. Before, it said to check the server's address
+  and port.
+- A Files.com server that can't be reached now gets the messages a server with a typed address
+  gets: a site name that can't be looked up says to check its spelling, and other network errors
+  say to check its address. Before, both said to check the internet connection.
+- With a keyboard, focus on a filled button (Add a server, Connect, Save) is easy to see: a line
+  in the page color runs inside the focus ring. Before, the ring was the same green as the button.
+- One press of Escape closes the sentence that explains a permission before Android asks (it
+  took two). Nothing is asked or remembered, and the next Add a server starts its questions over.
+- In Settings, after Not now, or Don't allow on Android's question, for the weekly check's
+  notification, keyboard focus goes to the note's **Allow notifications** (or **Open Settings**)
+  instead of the top of the page. After Allow it goes to the weekly switch. Coming back to the
+  window keeps focus where it was.
+- On the Permissions card, after Android answers, keyboard focus stays on that row's button, or
+  moves to the next one in the card, instead of jumping to Back.
+
+### Fixed
+- In Settings, the message bar now closes on time after keyboard focus has passed through its
+  Close button. Before, it stayed up until you closed it.
+- With Turkish or Azerbaijani as the device's language, a file whose extension has an I in it,
+  such as SCAN.TIFF, now gets its type. Before, the I was lowercased the Turkish way and the file
+  got no type.
+- **Sign in again** counts for one attempt only. Choosing it while a key or a picked file was still
+  on its way, or while the form refused a setting, no longer makes the next plain Test connection
+  or Save sign in again unasked.
+- When the form refuses a setting under a folded More settings, the section now unfolds, so you
+  see the setting and the reason. Before, Connect seemed to do nothing.
+- With a second Add a server screen opened over the first and then closed, a key made or a file
+  picked on the first now reaches it. Before, it was dropped and Connect stayed off.
+- A key made with Create a key that has no form to go to (its form was closed, or a check of the
+  form was running) is dropped instead of kept in memory with its private half. If that happens,
+  press Create a key again.
+
 ## [0.3.2] - 2026-12-04
 
 Version 0.3.2.
