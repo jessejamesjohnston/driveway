@@ -67,7 +67,7 @@ final class Permissions {
     box.addView(row);
     dialog[0] = new android.app.AlertDialog.Builder(a).setView(box).setCancelable(false).show();
     // Escape closes it in one press, as Escape closes any dialog, asking nothing and remembering
-    // nothing. The dialog can't be cancelled (a stray tap beside it must not answer it), and such
+    // nothing. The dialog can't be canceled (a stray tap beside it must not answer it), and such
     // a dialog ignores Escape: a press only clears the focused button's focus.
     dialog[0].setOnKeyListener((d, keyCode, e) -> {
       if (keyCode != android.view.KeyEvent.KEYCODE_ESCAPE || !e.hasNoModifiers()) return false;

@@ -54,6 +54,9 @@ public final class FocusRingTest {
     if (ring.isEmpty()) ring = PermissionsTest.body(ui, "static void focusRing(View v, int radiusDp)");
     boolean drawsLine = ring.contains("R.color.page") && ring.contains("dp(c, 2)");
     check(ring.contains("dp(c, 3)") && ring.contains("R.color.accent"), "the ring is a 3dp stroke in the accent");
+    // The layered drawable (ring plus inner line) is what focus shows, not the plain ring alone.
+    check(ring.contains("states.addState(new int[] {android.R.attr.state_focused}, focused)"),
+        "the focused state draws the ring with its inner line");
     for (String theme : new String[] {"res/values/colors.xml", "res/values-night/colors.xml"}) {
       String xml = Files.readString(Path.of(theme));
       int page = color(xml, "page"), card = color(xml, "card"), accent = color(xml, "accent");

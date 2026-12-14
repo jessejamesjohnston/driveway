@@ -18,7 +18,7 @@ public final class KeyboardTest {
 
   public static void main(String[] args) throws Exception {
     // Escape closes the sentence before a permission dialog in one press. The dialog can't be
-    // cancelled (a stray tap outside must not answer it), and such a dialog ignores Escape: a press
+    // canceled (a stray tap outside must not answer it), and such a dialog ignores Escape: a press
     // only clears the focused button's focus. It handles Escape itself, closes, asks nothing
     // and remembers nothing, and the add flow starts over next time (its round of asks cleared).
     String perms = Files.readString(Path.of("src/com/merrimentlabs/driveway/Permissions.java"));
@@ -56,6 +56,10 @@ public final class KeyboardTest {
     int onNotNow = show.indexOf("askNotNow.hasFocus()");
     check(onNotNow >= 0 && onNotNow < cleared && show.contains("(onNotNow ? askNotNow : askFocus).requestFocus()"),
         "a rebuilt sentence keeps focus on the button that had it, so Enter never turns Not now into Continue");
+    // The answer is read by focusAfter, then forgotten. Forgotten first, Not now would put focus
+    // nowhere and it would fall to Back at the top.
+    int decide = show.indexOf("switch (UpdateCheck.focusAfter("), forget = show.indexOf("answered = false;");
+    check(decide >= 0 && forget > decide, "the answer is forgotten only after focusAfter has used it");
 
     // Settings, the Permissions card: its rows are rebuilt after Android answers ("Don't allow")
     // and on every return to the window. Focus that was on a row's button stays in the card: on
@@ -70,6 +74,11 @@ public final class KeyboardTest {
     int was = card.indexOf(".hasFocus()"), rebuilt = card.indexOf("permissions.removeAllViews()");
     check(was >= 0 && rebuilt > was, "showPermissions reads which row's button had focus before it rebuilds the card");
     check(card.contains("FocusChain.inCard(") && card.contains("requestFocus()"), "and then puts focus where inCard says");
+    // A row rebuilt without a button must clear its slot, or inCard sends focus to the old button,
+    // which is no longer on screen, and focus falls to Back.
+    String row = PermissionsTest.body(settings, "private View permissionRow(int index,");
+    int clear = row.indexOf("permissionButtons[index] = null;"), branch = row.indexOf("if (!on)");
+    check(clear >= 0 && branch > clear, "a rebuilt row clears its button's slot before it adds a button");
 
     System.out.println(failures == 0 ? "KeyboardTest: all passed" : "KeyboardTest: " + failures + " failed");
     if (failures > 0) System.exit(1);

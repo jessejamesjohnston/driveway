@@ -13,9 +13,11 @@ hand-built Java views, so each behavior below names the class that provides it.
   - `Flow`: buttons in a row wrap onto more lines when they don't fit.
   - `Split`: a row's text with its buttons at the end; the buttons move below the text when the
     text would get under 220dp (scaled up with the font size).
-  - `Grid`: the server cards sit in two columns in an expanded window only (each column at least
-    390dp, so from about 840dp of window; wider at large text), one column on phones and medium
-    windows. The kind tiles in Add a server: as many as fit at 150dp, up to four.
+  - `Grid`: the server cards sit in two columns from a 600dp window (each column at least 264dp,
+    wider at large text), one column on phones. In the home screen's 672dp column, two columns
+    fit at 100% and 115% text; from 130% the cards take one column at any width, and Add a server
+    and Open Files move to the pinned bar so they never scroll away. The kind tiles in Add a
+    server: as many as fit at 150dp, up to four.
   - `Columns`: a form's Server and Sign in groups side by side in an expanded window only (840dp
     and wider, the window's own width from `WindowMetrics`), stacked below that.
 - **A readable width on wide windows.** Pages center a column of at most 720dp, the home screen
@@ -51,7 +53,9 @@ hand-built Java views, so each behavior below names the class that provides it.
   Files), its ⋮ button, then its problem's buttons; the rows of the kind and service lists and the
   licenses list. The Menu key or Shift+F10 on a card opens its menu, as a long press or
   right-click does.
-- **A visible focus ring:** a 3dp ring in the accent color (`Ui.focusRing`) on buttons and rows.
+- **A visible focus ring:** a 3dp ring in the accent color (`Ui.focusRing`) on buttons and rows;
+  on a filled button a 2dp line in the page color runs just inside it, so the ring stands out
+  from the button's own accent fill.
   The page itself never takes focus, so Android's default whole-page highlight never shows.
 - **Enter** moves to the next field of a form; in the last one it connects or saves. In a setup
   question it answers Continue. Dialogs give focus to their safe button when the choice is

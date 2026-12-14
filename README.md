@@ -185,9 +185,9 @@ anywhere (a full-width `＠`, for example), is accepted at all; Go's errors abou
 sample a connection attempt returns and logs none of it. Folders named with the full-width
 `：`, `？`, `＃` and `／` that Chinese and Japanese names use are accepted as typed, with or
 without an `@` elsewhere in the address, and a connection attempt goes to their server. Engine statement coverage is
-measured by `./build.sh cover`. 637 plain-Java checks cover the service catalog, the Server
-field and the address check, the New labels, error messages, log redaction, the update check, and the wording rules every string
-follows. On an emulator, a debug-only harness drives the app through Android's documents API
+measured by `./build.sh cover`. Plain-Java checks cover the service catalog, the Server
+field and the address check, the New labels, error messages, log redaction, the update check, the wording rules every string
+follows, and the layout, keyboard and focus rules the screens keep. On an emulator, a debug-only harness drives the app through Android's documents API
 (`tools/harness.sh`), a screen walk checks 26 screens for accessibility problems
 (`tools/screens.sh`), and the browser sign-ins run end to end against a stand-in provider
 (`tools/signin-harness.sh`). CI runs the build and the Docker-backed tests
