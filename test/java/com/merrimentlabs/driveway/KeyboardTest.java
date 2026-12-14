@@ -57,6 +57,20 @@ public final class KeyboardTest {
     check(onNotNow >= 0 && onNotNow < cleared && show.contains("(onNotNow ? askNotNow : askFocus).requestFocus()"),
         "a rebuilt sentence keeps focus on the button that had it, so Enter never turns Not now into Continue");
 
+    // Settings, the Permissions card: its rows are rebuilt after Android answers ("Don't allow")
+    // and on every return to the window. Focus that was on a row's button stays in the card: on
+    // that row's rebuilt button (Allow, or Open Settings once refused for good), else on the next
+    // button in the card, else on the first control after it. Never on Back at the top.
+    check(FocusChain.inCard(0, new boolean[] {true, true}) == 0, "the row still has a button: focus stays on it");
+    check(FocusChain.inCard(1, new boolean[] {false, true}) == 1, "the notifications row's button after Don't allow: stays on it");
+    check(FocusChain.inCard(0, new boolean[] {false, true}) == 1, "Nearby devices allowed: on to the notifications row's button");
+    check(FocusChain.inCard(1, new boolean[] {true, false}) == FocusChain.AFTER_CARD, "notifications allowed, nothing after it in the card: the first control after the card");
+    check(FocusChain.inCard(-1, new boolean[] {true, true}) == FocusChain.NOWHERE, "focus was not in the card: nothing moves");
+    String card = PermissionsTest.body(settings, "private void showPermissions()");
+    int was = card.indexOf(".hasFocus()"), rebuilt = card.indexOf("permissions.removeAllViews()");
+    check(was >= 0 && rebuilt > was, "showPermissions reads which row's button had focus before it rebuilds the card");
+    check(card.contains("FocusChain.inCard(") && card.contains("requestFocus()"), "and then puts focus where inCard says");
+
     System.out.println(failures == 0 ? "KeyboardTest: all passed" : "KeyboardTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
   }

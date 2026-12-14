@@ -24,4 +24,21 @@ final class FocusChain {
     out[controls.length] = new int[] {from, after};
     return out;
   }
+
+  /** What {@link #inCard} answers besides a row: leave focus alone, or the first control after the card. */
+  static final int NOWHERE = -1, AFTER_CARD = -2;
+
+  /**
+   * Where focus goes once a card of permission rows was rebuilt, given the row whose button had
+   * it (-1 for none) and which rows have a button now: that row's button, else the next row's
+   * that has one, else the first control after the card. A rebuilt view drops focus to the top of
+   * the page otherwise.
+   */
+  static int inCard(int focusedRow, boolean[] rowHasButton) {
+    if (focusedRow < 0) return NOWHERE;
+    for (int i = focusedRow; i < rowHasButton.length; i++) {
+      if (rowHasButton[i]) return i;
+    }
+    return AFTER_CARD;
+  }
 }

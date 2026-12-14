@@ -37,6 +37,10 @@ public final class SettingsActivity extends Activity {
   static final String LICENSE = SOURCE + "/blob/main/LICENSE";
 
   private LinearLayout permissions;
+  /** The Permissions card's Allow (or Open Settings) buttons, by row, null where a row has none. */
+  private final View[] permissionButtons = new View[2];
+  /** The first control after the Permissions card (Merriment Labs). */
+  private View afterPermissions;
   private TextView updateLine;
   private View updateRow;
   private M3Switch weekly;
@@ -70,8 +74,9 @@ public final class SettingsActivity extends Activity {
     about.addView(Ui.cardRow(this, appIcon(), getString(R.string.about_title, version), getString(R.string.tagline), null, null));
     about.addView(Ui.divider(this));
     // The block every Merriment Labs app shares.
-    about.addView(leaves(Ui.cardRow(this, Ui.icon(this, R.drawable.ic_person, R.color.muted, 24), getString(R.string.maker),
-        getString(R.string.maker_sub), Ui.external(this), v -> open(MAKER)), R.string.maker, getString(R.string.maker_sub), false));
+    afterPermissions = leaves(Ui.cardRow(this, Ui.icon(this, R.drawable.ic_person, R.color.muted, 24), getString(R.string.maker),
+        getString(R.string.maker_sub), Ui.external(this), v -> open(MAKER)), R.string.maker, getString(R.string.maker_sub), false);
+    about.addView(afterPermissions);
     about.addView(Ui.divider(this));
     about.addView(leaves(Ui.cardRow(this, Ui.icon(this, R.drawable.ic_code, R.color.muted, 24), getString(R.string.source),
         getString(R.string.source_sub), Ui.external(this), v -> open(SOURCE)), R.string.source, getString(R.string.source_sub), false));
@@ -331,15 +336,26 @@ public final class SettingsActivity extends Activity {
     }
   }
 
+  /**
+   * The Permissions card, rebuilt after Android answers and whenever the window comes back. Focus
+   * on one of its buttons stays in the card (FocusChain.inCard), never dropped to the top of the page.
+   */
   private void showPermissions() {
+    int focusedRow = -1;
+    for (int i = 0; i < permissionButtons.length; i++) {
+      if (permissionButtons[i] != null && permissionButtons[i].hasFocus()) focusedRow = i;
+    }
     permissions.removeAllViews();
     boolean nearby = MainActivity.hasLocalNetwork(this);
     boolean notify = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-    permissions.addView(permissionRow(R.drawable.ic_wifi, R.string.nearby_devices,
+    permissions.addView(permissionRow(0, R.drawable.ic_wifi, R.string.nearby_devices,
         nearby ? R.string.nearby_on : R.string.nearby_off, nearby));
     permissions.addView(Ui.divider(this));
-    permissions.addView(permissionRow(R.drawable.ic_notifications, R.string.notifications,
+    permissions.addView(permissionRow(1, R.drawable.ic_notifications, R.string.notifications,
         notify ? R.string.notifications_on : R.string.notifications_off, notify));
+    int to = FocusChain.inCard(focusedRow, new boolean[] {permissionButtons[0] != null, permissionButtons[1] != null});
+    if (to >= 0) permissionButtons[to].requestFocus();
+    else if (to == FocusChain.AFTER_CARD) afterPermissions.requestFocus();
   }
 
   private static final int ASK_NEARBY = 1, ASK_NOTIFY = 2;
@@ -347,10 +363,12 @@ public final class SettingsActivity extends Activity {
   /**
    * A permission and its state; when it's off, an Allow button under the words
    * (they keep the width at large text): Android's dialog while it still asks,
-   * Android's settings once the permission was refused for good (Permissions.allow).
+   * Android's settings once the permission was refused for good (Permissions.allow). index is
+   * the row's place in the card, where permissionButtons keeps its button.
    */
-  private View permissionRow(int icon, int name, int state, boolean on) {
+  private View permissionRow(int index, int icon, int name, int state, boolean on) {
     LinearLayout r = Ui.cardRow(this, Ui.icon(this, icon, R.color.muted, 24), getString(name), getString(state), null, null);
+    permissionButtons[index] = null;
     if (!on) {
       boolean nearby = name == R.string.nearby_devices;
       String p = nearby ? MainActivity.LOCAL_NETWORK : Manifest.permission.POST_NOTIFICATIONS;
@@ -361,6 +379,7 @@ public final class SettingsActivity extends Activity {
       LinearLayout texts = (LinearLayout) r.getChildAt(1);
       texts.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
           LinearLayout.LayoutParams.WRAP_CONTENT));
+      permissionButtons[index] = b;
     }
     return r;
   }
