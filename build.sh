@@ -153,7 +153,7 @@ PY
   javac --release 17 -Xlint:all -Werror -encoding UTF-8 -cp "$C/android-37.jar" -d $JT/classes \
     src/com/merrimentlabs/driveway/{NewLabels,Kinds,Errors,Logs,UpdateCheck,SwitchSpec,FocusChain,Links,PermissionWhy,FullSaves,Reveal,GridRows,HomeLayout,FieldOrder,FlowLines,IdentityState,FileTypes}.java $JT/gen/R.java \
     $(find test/java test/stubs -name '*.java') || return 1
-  for t in NewLabelsTest KindsTest ErrorsTest LogsTest UpdateCheckTest StringStyleTest LinksTest PermissionsTest FullSavesTest RefusalLineTest RevealTest GridRowsTest PinActionsTest FieldOrderTest FlowLinesTest IdentityStateTest BarEndsTest SwitchLayoutTest FileTypesTest FormStateTest HomeColumnTest StepLineTest; do
+  for t in NewLabelsTest KindsTest ErrorsTest LogsTest UpdateCheckTest StringStyleTest LinksTest PermissionsTest FullSavesTest RefusalLineTest RevealTest GridRowsTest PinActionsTest FieldOrderTest FlowLinesTest IdentityStateTest BarEndsTest SwitchLayoutTest FileTypesTest FormStateTest HomeColumnTest StepLineTest FocusRingTest; do
     java ${1:+"$1"} -Ddriveway.backends=$JT/backends.json -Ddriveway.verdicts=$JT/verdicts.json \
       -Ddriveway.redactgen=$JT/redact_generated.json -cp "$JT/classes:$B/$JSON_JAR:$C/android-37.jar" \
       com.merrimentlabs.driveway.$t || return 1

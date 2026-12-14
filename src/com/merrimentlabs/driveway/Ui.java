@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
@@ -359,7 +360,7 @@ final class Ui {
       b.setCompoundDrawablesRelative(d, null, null, null);
       b.setCompoundDrawablePadding(dp(c, 8));
     }
-    focusRing(b, 100);
+    focusRing(b, 100, style == FILLED);
     return b;
   }
 
@@ -647,12 +648,29 @@ final class Ui {
   }
 
   static void focusRing(View v, int radiusDp) {
+    focusRing(v, radiusDp, false);
+  }
+
+  /**
+   * filled: the control is filled with the accent (a main button), which a ring in the same
+   * accent would melt into. A 2dp line in the page color runs just inside the ring, so the ring
+   * stands out from the fill as it does from the page (both well over 3:1; FocusRingTest).
+   */
+  static void focusRing(View v, int radiusDp, boolean filled) {
     Context c = v.getContext();
+    int radius = dp(c, Math.min(radiusDp, 100));
     GradientDrawable ring = new GradientDrawable();
-    ring.setCornerRadius(dp(c, Math.min(radiusDp, 100)));
+    ring.setCornerRadius(radius);
     ring.setStroke(dp(c, 3), color(c, R.color.accent));
+    Drawable focused = new InsetDrawable(ring, dp(c, 1));
+    if (filled) {
+      GradientDrawable line = new GradientDrawable();
+      line.setCornerRadius(radius);
+      line.setStroke(dp(c, 2), color(c, R.color.page));
+      focused = new LayerDrawable(new Drawable[] {focused, new InsetDrawable(line, dp(c, 4))});
+    }
     StateListDrawable states = new StateListDrawable();
-    states.addState(new int[] {android.R.attr.state_focused}, new InsetDrawable(ring, dp(c, 1)));
+    states.addState(new int[] {android.R.attr.state_focused}, focused);
     v.setForeground(states);
   }
 
