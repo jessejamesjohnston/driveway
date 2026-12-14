@@ -13,6 +13,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -44,6 +45,10 @@ public final class SettingsActivity extends Activity {
   private UpdateCheck.Ask ask;
   private UpdateCheck.Store store;
   private boolean checking;
+  /** The sentence was just answered: focus goes to what replaces it (UpdateCheck.focusAfter). */
+  private boolean answered;
+  /** The sentence's Continue, or the note's action, while either shows. */
+  private View askFocus, noteAction;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -197,12 +202,22 @@ public final class SettingsActivity extends Activity {
     String line = getString(UpdateCheck.line(checking, weekly.isChecked()));
     if (!line.contentEquals(updateLine.getText())) updateLine.setText(line);
     updateRow.setContentDescription(getString(R.string.update_check) + ", " + line);
+    boolean focusWasUnder = underUpdates.hasFocus();
     underUpdates.removeAllViews();
+    askFocus = null;
+    noteAction = null;
     if (ask.asking()) {
       underUpdates.addView(askNotifications());
     } else if (ask.offNote(weekly.isChecked(), notificationsShow())) {
       underUpdates.addView(notificationsOffNote());
     }
+    switch (UpdateCheck.focusAfter(focusWasUnder, answered, ask.asking(), noteAction != null)) {
+      case SENTENCE: askFocus.requestFocus(); break;
+      case NOTE: noteAction.requestFocus(); break;
+      case SWITCH: weekly.requestFocus(); break;
+      default: break;
+    }
+    answered = false;
   }
 
   /** The sentence before Android's question, with Not now and Continue at the end. */
@@ -215,15 +230,20 @@ public final class SettingsActivity extends Activity {
     row.setPadding(0, Ui.dp(this, 8), 0, 0);
     row.addView(Ui.flat(this, getString(R.string.not_now), v -> {
       ask.notNow();
+      answered = true;
       showUpdates();
     }));
     LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
         LinearLayout.LayoutParams.WRAP_CONTENT);
     gap.setMarginStart(Ui.dp(this, 8));
-    row.addView(Ui.button(this, getString(R.string.continue_), v -> {
+    Button go = Ui.button(this, getString(R.string.continue_), v -> {
       if (ask.continued()) Permissions.request(this, new String[] {PermissionWhy.NOTIFICATIONS}, ASK_NOTIFY);
+      // Focus waits on the note behind Android's dialog, and stays there after its answer.
+      answered = true;
       showUpdates();
-    }), gap);
+    });
+    askFocus = go;
+    row.addView(go, gap);
     box.addView(row);
     return box;
   }
@@ -242,13 +262,14 @@ public final class SettingsActivity extends Activity {
     t.setTextColor(Ui.color(this, R.color.on_accent_container));
     note.addView(t, Ui.weight());
     boolean willAsk = androidWillAsk();
-    note.addView(Ui.flat(this, getString(UpdateCheck.noteAction(willAsk)), v -> {
+    noteAction = Ui.flat(this, getString(UpdateCheck.noteAction(willAsk)), v -> {
       if (willAsk) {
         Permissions.request(this, new String[] {PermissionWhy.NOTIFICATIONS}, ASK_NOTIFY);
       } else {
         Permissions.notificationSettings(this);
       }
-    }));
+    });
+    note.addView(noteAction);
     FrameLayout wrap = new FrameLayout(this);
     wrap.setPaddingRelative(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
     wrap.addView(note);

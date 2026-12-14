@@ -157,6 +157,22 @@ final class UpdateCheck {
     }
   }
 
+  /** Where keyboard focus goes once what is under the updates row was rebuilt. */
+  enum FocusTo { NOTHING, SENTENCE, NOTE, SWITCH }
+
+  /**
+   * Settings rebuilds what is under the updates row whenever its window comes back, and a rebuilt
+   * view drops keyboard focus to the top of the page. So: after the sentence was answered (Not
+   * now, or Android's answer to Continue), or when focus was already under the row, focus goes to
+   * what shows there now: the sentence, else the note's action, else the switch the row belongs
+   * to. Otherwise (a plain visit, a check) focus stays where it is.
+   */
+  static FocusTo focusAfter(boolean focusWasUnder, boolean answered, boolean asking, boolean note) {
+    if (!focusWasUnder && !answered) return FocusTo.NOTHING;
+    if (asking) return FocusTo.SENTENCE;
+    return note ? FocusTo.NOTE : FocusTo.SWITCH;
+  }
+
   /** What turning the weekly switch on shows under the row. */
   enum Shown {
     /** Notifications can show: nothing more. */

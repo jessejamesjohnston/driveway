@@ -34,6 +34,26 @@ public final class KeyboardTest {
     check(main.contains("() -> withPermissions(then), askedThisRound::clear)"),
         "closing it with Escape ends the round of asks, so the next Add a server asks from the start");
 
+    // Settings, the updates row: after Not now, or Android's answer to Continue ("Don't allow"),
+    // keyboard focus lands on what replaced the sentence: the note's Allow notifications (or Open
+    // Settings), or the switch when nothing replaced it (notifications allowed). What is under the
+    // row is rebuilt on every return to the window, so a rebuild keeps focus there too, instead of
+    // dropping it to the top of the page. A plain visit or a check never moves focus.
+    UpdateCheck.FocusTo none = UpdateCheck.FocusTo.NOTHING;
+    check(UpdateCheck.focusAfter(false, true, false, true) == UpdateCheck.FocusTo.NOTE, "Not now, the note shows: focus on its action");
+    check(UpdateCheck.focusAfter(false, true, false, false) == UpdateCheck.FocusTo.SWITCH, "allowed, nothing under the row: focus on the switch");
+    check(UpdateCheck.focusAfter(true, false, false, true) == UpdateCheck.FocusTo.NOTE, "the note rebuilt while focused: focus stays on its action");
+    check(UpdateCheck.focusAfter(true, false, true, false) == UpdateCheck.FocusTo.SENTENCE, "the sentence rebuilt while focused: focus stays in it");
+    check(UpdateCheck.focusAfter(false, false, false, true) == none && UpdateCheck.focusAfter(false, false, true, false) == none,
+        "a visit or a check that rebuilds it without focus there moves nothing");
+    String settings = Files.readString(Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
+    String ask = PermissionsTest.body(settings, "private View askNotifications()");
+    check(ask.split("answered = true", -1).length - 1 == 2, "Not now and Continue each mark the sentence answered");
+    String show = PermissionsTest.body(settings, "private void showUpdates()");
+    int had = show.indexOf("underUpdates.hasFocus()"), cleared = show.indexOf("underUpdates.removeAllViews()");
+    check(had >= 0 && cleared > had, "showUpdates reads whether focus was under the row before it rebuilds it");
+    check(show.contains("UpdateCheck.focusAfter(") && show.contains("requestFocus()"), "and then puts focus where focusAfter says");
+
     System.out.println(failures == 0 ? "KeyboardTest: all passed" : "KeyboardTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
   }
