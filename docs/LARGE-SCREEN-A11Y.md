@@ -13,10 +13,11 @@ hand-built Java views, so each behavior below names the class that provides it.
   - `Flow`: buttons in a row wrap onto more lines when they don't fit.
   - `Split`: a row's text with its buttons at the end; the buttons move below the text when the
     text would get under 220dp (scaled up with the font size).
-  - `Grid`: the server cards sit in two columns from a 600dp window (each column at least 264dp,
-    wider at large text), one column on phones. In the home screen's 672dp column, two columns
-    fit at 100% and 115% text; from 130% the cards take one column at any width, and Add a server
-    and Open Files move to the pinned bar so they never scroll away. The kind tiles in Add a
+  - `Grid`: the server cards sit in two columns when two fit (each column at least 264dp, 12dp
+    apart, wider at large text): at 100% text from a 572dp window, at 115% from 668dp, one column
+    on phones. In the home screen's 672dp column, two columns fit at 100% and 115% text; from
+    130% the cards take one column at any width. With one column, Add a server and Open Files
+    move to the pinned bar so they never scroll away. The kind tiles in Add a
     server: as many as fit at 150dp, up to four.
   - `Columns`: a form's Server and Sign in groups side by side in an expanded window only (840dp
     and wider, the window's own width from `WindowMetrics`), stacked below that.
