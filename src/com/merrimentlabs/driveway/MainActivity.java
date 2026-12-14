@@ -168,12 +168,14 @@ public final class MainActivity extends Activity {
     box.setGravity(Gravity.CENTER_HORIZONTAL);
     box.setPadding(Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24));
     box.addView(new DrivewayArt(this, false));
+    // Centered under the house, line by line: Ui.text starts lines at the start edge, and a text
+    // alignment wins over gravity.
     TextView t = Ui.text(this, getString(R.string.no_servers_title), 16, 500);
-    t.setGravity(Gravity.CENTER);
+    t.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
     t.setPadding(0, Ui.dp(this, 12), 0, 0);
     box.addView(t);
     TextView s = Ui.secondary(this, getString(R.string.no_servers));
-    s.setGravity(Gravity.CENTER);
+    s.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
     box.addView(s);
     return box;
   }

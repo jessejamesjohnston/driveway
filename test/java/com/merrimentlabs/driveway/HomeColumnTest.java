@@ -39,6 +39,17 @@ public final class HomeColumnTest {
     String page = PermissionsTest.body(ui, "static Page pageWithBar(");
     check(page.contains("Gravity.CENTER_HORIZONTAL") && page.contains("Math.min(inner, dp(a, maxDp))"),
         "the column is centered in the window and capped at the width it is given");
+
+    // The empty state is centered as a whole, as the other apps' empty states are: the house,
+    // "No servers yet" and the sentence under it. Ui.text aligns lines to the start edge, and a
+    // text alignment wins over gravity, so each line sets its alignment itself.
+    check(PermissionsTest.body(ui, "static TextView text(").contains("setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START)"),
+        "Ui.text starts lines at the start edge (which beats a centered gravity)");
+    String main = Files.readString(Path.of("src/com/merrimentlabs/driveway/MainActivity.java"));
+    String empty = PermissionsTest.body(main, "private LinearLayout emptyState()");
+    check(empty.contains("box.setGravity(Gravity.CENTER_HORIZONTAL)"), "the empty state's house is centered");
+    int centered = empty.split("setTextAlignment\\(View.TEXT_ALIGNMENT_CENTER\\)", -1).length - 1;
+    check(centered == 2, "its title and its sentence are centered too (" + centered + " of 2 lines)");
     System.out.println(failures == 0 ? "HomeColumnTest: all passed" : "HomeColumnTest: " + failures + " failed");
     if (failures > 0) System.exit(1);
   }
