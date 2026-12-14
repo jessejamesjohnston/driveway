@@ -632,7 +632,15 @@ public final class ServerActivity extends Activity implements Connection.Listene
 
   private TextView stepLine(int n) {
     TextView t = Ui.secondary(this, getString(R.string.step_of, n, 3));
-    t.setPadding(0, 0, 0, Ui.dp(this, 4));
+    // On the section labels' edge (Ui.heading), not 4dp left of them.
+    t.setPaddingRelative(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 4));
+    return t;
+  }
+
+  /** A form's line about the kind of server, under the step line and on the same edge. */
+  private TextView introLine(String s) {
+    TextView t = Ui.secondary(this, s);
+    t.setPaddingRelative(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
     return t;
   }
 
@@ -1015,7 +1023,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
     form = Ui.column(this);
     form.addView(Ui.topBar(this, isNew ? titleFor(k) : server.label, v -> leave()));
     if (isNew) form.addView(stepLine(2));
-    if (!k.blurb.isEmpty()) form.addView(Ui.secondary(this, k.blurb.split("\n", 2)[0]));
+    if (!k.blurb.isEmpty()) form.addView(introLine(k.blurb.split("\n", 2)[0]));
 
     // Server: its name and where it is. Sign in: who Driveway is there.
     LinearLayout serverCard = FormViews.group(this);
@@ -1119,7 +1127,7 @@ public final class ServerActivity extends Activity implements Connection.Listene
       nlp.bottomMargin = Ui.dp(this, 4);
       form.addView(note, nlp);
     } else if (isNew && !k.blurb.isEmpty() && !Kinds.SIGN_IN.equals(k.method)) {
-      form.addView(Ui.secondary(this, k.blurb.split("\n", 2)[0]));
+      form.addView(introLine(k.blurb.split("\n", 2)[0]));
     }
 
     LinearLayout card = FormViews.group(this);
