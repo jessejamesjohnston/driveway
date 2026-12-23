@@ -486,6 +486,8 @@ public final class ServerActivity extends Activity implements Connection.Listene
     // Again the screen a key or a picked file arrives on: a second form opened over this one
     // took that over, and cleared it when it closed.
     live = this;
+    // One that arrived while that form was in front gave its buttons back, not this one's.
+    lockForm();
     resumed = true;
     if (screen == Screen.WHERE) startLooking();
   }

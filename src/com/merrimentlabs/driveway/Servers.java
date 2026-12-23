@@ -84,7 +84,7 @@ final class Servers {
     }
   }
 
-  private static Servers instance;
+  private static volatile Servers instance;
 
   /** The sign-in page opened last, for "Open the page again". */
   static volatile String lastSignInUrl;
@@ -105,6 +105,11 @@ final class Servers {
     // Not FOREGROUND_SERVICE (125): the sign-in's own service doesn't count.
     return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         || info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
+  }
+
+  /** Whether get answers at once. */
+  static boolean loaded() {
+    return instance != null;
   }
 
   static synchronized Servers get(Context context) {
@@ -281,6 +286,7 @@ final class Servers {
       throw e;
     }
     Uploads.forgetServer(context, id);
+    Thumbs.forgetServer(context, id);
     Engine.removeRemote(id);
     knownHosts(id).delete();
     keepPin(id);

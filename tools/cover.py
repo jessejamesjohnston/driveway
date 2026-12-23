@@ -15,6 +15,10 @@ import collections
 import sys
 import xml.etree.ElementTree as ET
 
+# Counted: the engine's own code. Not a library kept as a copy
+# (engine/third_party), and not the stand-in for Google Drive the checks use.
+OURS = "github.com/jessejamesjohnston/driveway/engine/"
+
 # Errors' methods that need an Android Context (explain(), which fills in
 # message()'s sentence, and its lambda): covered on the emulator, not by the
 # JVM checks.
@@ -28,6 +32,8 @@ def go(profile, merged, verbose):
             mode = mode or line.split()[1]
             continue
         block, n, c = line.rsplit(" ", 2)
+        if not block.startswith(OURS) or block.startswith(OURS + "fakedrive/"):
+            continue
         stmts[block] = int(n)
         # A set-mode block is covered or not; counts add up.
         count[block] = max(count.get(block, 0), int(c)) if mode == "set" else count.get(block, 0) + int(c)

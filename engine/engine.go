@@ -119,6 +119,7 @@ func SetRemote(id, backend, params string) (err error) {
 	mu.Lock()
 	defer mu.Unlock()
 	dropRemote(id)
+	forgetNames(id)
 	store.DeleteSection(id)
 	if err != nil {
 		refused[id] = err
@@ -218,6 +219,7 @@ func RemoveRemote(id string) {
 	mu.Lock()
 	defer mu.Unlock()
 	dropRemote(id)
+	forgetNames(id)
 	delete(refused, id)
 	store.DeleteSection(id)
 }
@@ -228,6 +230,10 @@ func dropRemote(id string) {
 	gens[id]++
 	if f, ok := remotes[id]; ok {
 		delete(remotes, id)
+		shutdown(f)
+	}
+	if f, ok := heads[id]; ok {
+		delete(heads, id)
 		shutdown(f)
 	}
 }

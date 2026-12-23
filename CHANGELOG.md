@@ -4,6 +4,65 @@ What changed in each version of Driveway, for people who use it. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the app's own numbering.
 Versions before 0.3.0 were private test builds, were not published and are not listed.
 
+## [0.4.0] - 2026-12-23
+
+Version 0.4.0.
+
+### Added
+- **Photos show as small pictures in Files**, on every kind of server. A camera puts a small
+  picture near the start of each JPEG photo, and Driveway reads only that part, about 70 KB, however
+  large the photo is. A picture with none inside, or in another format (PNG, WebP, HEIC, AVIF, GIF
+  or BMP), is read whole, so it gets one only up to 4 MB, and not on a metered connection. Videos
+  and cameras' raw files keep their icon. The small pictures stay in Driveway's cache on your
+  device, about 48 MB of them at most, and a server's go when you remove it.
+- **Search a server from Files' own search box**, by any part of a file's or folder's name; capitals
+  don't matter. It starts in the folder the server starts in, goes through every folder under it,
+  and shows matches as it finds them. Hidden folders and a NAS's own (its recycle bin and snapshots,
+  for example) are passed over. A search stops at 3,000 folders, 500 matches or one minute, whichever comes first,
+  and Files then says above the list that some matches may be missing.
+
+### Fixed
+- **Saving over a file on Google Drive no longer leaves two files with the same name.** Every
+  earlier release did this: Driveway uploaded the new file beside the old one and renamed it over
+  it, and on Google Drive a rename never replaces anything, so both stayed. A save now gives the
+  file you opened its new content. The file keeps its links and its sharing, what it held before is
+  in its version history on Google Drive, and nothing about it changes until the upload has fully
+  arrived.
+- **If earlier saves left you with two files of one name, both are still there.** Driveway
+  doesn't tidy them up, because it can't know which one you want. The one changed last is
+  the one that opens, and the one a save goes to; the other stays as it is. Driveway won't rename,
+  move or delete by a name that two files share, and Files then says that it couldn't. To sort it
+  out, open Google Drive itself, compare the two, and rename or delete one. The same goes for two folders of one name:
+  nothing is saved, renamed, moved or deleted inside them until one has another name.
+- MEGA, 1Fichier, Gofile and Uloz.to had the same fault, and have no way to give a file new content.
+  There, the new file now takes the name first and the old one is deleted right after, so for a
+  moment there are two and never none. If a save is cut off in that moment, Try again or the
+  next save of that file finishes the job, and Discard takes the new file back. If the file
+  changed on the server while yours was uploading, the save stops and asks. These four were
+  checked against a stand-in, not against the services themselves.
+- On MEGA, a rename or a delete that never reached the service was reported as done. It is
+  now reported as failed.
+- When Google Drive asks Driveway to slow down, the message no longer says that your account is full.
+- With a second Add a server screen open over the first, a settings file that finished loading for
+  the first left its Connect and Test connection off when you came back to it. They come back on;
+  choose the file again.
+- Open Settings, for notifications, no longer closes Driveway on a device that has no notification
+  settings page. It opens App info there.
+
+### Changed
+- Google documents (Docs, Sheets, Slides) and Google Drive shortcuts open read-only. Files shows
+  a Google Doc as a Word file that Google makes when it is downloaded, so a save could only put a
+  Word file in the Doc's place. Save under another name, or edit it in Google's own app.
+- Driveway's own screen appears sooner after a cold start: the title and the buttons no longer wait
+  for the file engine to load, and your servers follow.
+- A Files.com server that can't be reached now says to check the internet connection, and the
+  spelling of Site only when that name can't be found. Before, it spoke of an address and a port,
+  which Files.com doesn't have.
+- The Google Drive form no longer says that a folder shared from a personal Drive is read-only. A
+  service account can't save new files there, which it still says.
+- Settings, About, Open-source notices says which two of the libraries inside Driveway are not as
+  their authors made them, with a link to each.
+
 ## [0.3.3] - 2026-12-14
 
 Version 0.3.3.

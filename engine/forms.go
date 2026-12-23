@@ -182,7 +182,7 @@ var forms = map[string]form{
 		Alt: &alt{With: "a service account key", Row: "Connect with a service account key",
 			How: "In the Google Cloud console, make a service account and add a JSON key. Then add the service " +
 				"account's email to a shared drive in Google Workspace, and Driveway lists it here. A folder shared " +
-				"from a personal Drive opens too, but read-only: a service account can't save new files there."},
+				"from a personal Drive opens too, but a service account can't save new files there."},
 		Essentials: []essential{
 			{Key: "service_account_credentials", Label: "Service account key", Hint: "The JSON key file from the Google Cloud console", Required: true, File: "json"},
 			{Key: "root_folder_id", Label: "Shared folder", Hint: "Paste a shared folder's link. Leave empty to pick a shared drive.", Link: "drive-folder"},
@@ -224,8 +224,8 @@ var forms = map[string]form{
 	"google cloud storage": {Label: "Google Cloud Storage", Blurb: "Buckets in Google Cloud (not Google Drive)", Method: methodAlt, FolderHint: bucketHint,
 		Alt: &alt{With: "a service account key", Row: "Connect with a service account key",
 			How: "In the Google Cloud console, make a service account with a Storage role (Storage Admin, or Storage " +
-				"Viewer to only look) and add a JSON key. Newer Google Cloud accounts block key creation until it is " +
-				"allowed under Organization policies."},
+				"Viewer to only look) and add a JSON key. Newer Google Cloud accounts block key creation until " +
+				"that's allowed under Organization policies."},
 		Essentials: []essential{
 			{Key: "service_account_credentials", Label: "Service account key", Hint: "The JSON key file from the Google Cloud console", Required: true, File: "json"},
 			{Key: "project_number", Label: "Project ID or number", Hint: "Filled in from the key. Needed to list your buckets."},
@@ -300,7 +300,7 @@ var forms = map[string]form{
 	}},
 	"premiumizeme": {Label: "premiumize.me", Method: methodAlt, SkipSetup: true,
 		Alt: &alt{With: "your API key", Row: "Connect with an API key",
-			How: "Your API key is on your account page, premiumize.me/account."},
+			How: "Your API key is on your account page, premiumize.me/account"},
 		Essentials: []essential{
 			{Key: "api_key", Label: "API key", Hint: "From your premiumize.me account page", Required: true, Secret: true},
 		}},

@@ -30,6 +30,10 @@ func DeleteWithin(id, p string, budgetMs int64) (err error) {
 	p = clean(p)
 	c, cancel := op(call)
 	defer cancel()
+	if err := oneFile(c, f, id, p); err != nil {
+		return err
+	}
+	defer forgetMade(id, p)
 	if o, err := f.NewObject(c, p); err == nil {
 		return classify(o.Remove(c))
 	} else if !errors.Is(err, fs.ErrorObjectNotFound) && !errors.Is(err, fs.ErrorIsDir) && !errors.Is(err, fs.ErrorNotAFile) &&
@@ -129,9 +133,18 @@ func move(id, from, to string, rename bool, budgetMs int64) error {
 	from, to = clean(from), clean(to)
 	c, cancel := op(call)
 	defer cancel()
+	if err := oneFile(c, f, id, from); err != nil {
+		return err
+	}
+	if f.Features().DuplicateFiles {
+		if err := oneFolder(c, f, id, to, changeTrust); err != nil {
+			return err
+		}
+	}
 	if err := free(c, f, to); err != nil {
 		return err
 	}
+	defer forgetMade(id, from)
 	o, err := f.NewObject(c, from)
 	if err != nil && !errors.Is(err, fs.ErrorIsDir) && !errors.Is(err, fs.ErrorObjectNotFound) && !errors.Is(err, fs.ErrorNotAFile) {
 		return classify(err)

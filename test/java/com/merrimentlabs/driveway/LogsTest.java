@@ -18,6 +18,11 @@ import java.util.regex.Pattern;
 public final class LogsTest {
   private static int failures;
 
+  /** This thread's own time, so a busy machine doesn't fail the check. */
+  private static long cpuTime() {
+    return java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+  }
+
   private static void check(boolean ok, String what) {
     System.out.println((ok ? "PASS " : "FAIL ") + what);
     if (!ok) failures++;
@@ -153,9 +158,9 @@ public final class LogsTest {
     String slowest = "";
     for (String shape : shapes) {
       String big = shape.repeat(1_000_000 / shape.length());
-      long t0 = System.nanoTime();
+      long t0 = cpuTime();
       Logs.clean(big);
-      long ms = (System.nanoTime() - t0) / 1_000_000;
+      long ms = (cpuTime() - t0) / 1_000_000;
       if (ms > worst) {
         worst = ms;
         slowest = shape;
@@ -168,14 +173,14 @@ public final class LogsTest {
         {"token=\"", "\""}, {"Cookie: ", ""}, {"https://alice:p s", "@host/"}, {"<password>", "</password>"}};
     for (String[] f : frames) {
       String big = f[0] + run + f[1];
-      long t0 = System.nanoTime();
+      long t0 = cpuTime();
       String out;
       try {
         out = Logs.clean(big);
       } catch (StackOverflowError overflow) {
         out = null;
       }
-      long ms = (System.nanoTime() - t0) / 1_000_000;
+      long ms = (cpuTime() - t0) / 1_000_000;
       check(out != null, "a megabyte inside " + f[0] + " doesn't overflow the stack");
       if (ms > worst) {
         worst = ms;

@@ -67,9 +67,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    // Notes this version for the New labels on every start, so an update
-    // labels only what it added since the version last run.
-    NewLabelRows.store(this);
+    start();
     // The weekly update check's job, in line with the switch (a job from an
     // older version, which wasn't kept across a restart, is replaced).
     UpdateJob.sync(this);
@@ -115,6 +113,8 @@ public final class MainActivity extends Activity {
     cards = new Layouts.Grid(this, CARD_COLUMN, 2, 12);
     col.addView(cards);
     empty = emptyState();
+    empty.setVisibility(View.GONE);
+    localNetwork.setVisibility(View.GONE);
     col.addView(empty);
 
     actionsGap = Ui.gap(this, 16);
@@ -135,6 +135,39 @@ public final class MainActivity extends Activity {
     });
 
     discovery = new Discovery(this, this::showFound);
+  }
+
+  /** The saved servers are read and the engine is loaded: until then the screen shows neither cards nor "no servers". */
+  private boolean ready;
+  private boolean resumed;
+
+  /**
+   * Loads the engine and the saved servers away from the main thread. The
+   * engine is most of the wait at a start (rclone sets up every service it
+   * knows), and the page's title and buttons need none of it, so they show at
+   * once and the cards follow.
+   */
+  private void start() {
+    ready = Servers.loaded();
+    android.content.Context app = getApplicationContext();
+    new Thread(() -> {
+      Servers.get(app);
+      // Notes this version for the New labels on every start, so an update
+      // labels only what it added since the version last run.
+      NewLabelRows.store(app);
+      Uploads.recover(app);
+      runOnUiThread(() -> {
+        if (ready || isDestroyed()) return;
+        ready = true;
+        if (resumed) showAll();
+      });
+    }, "start").start();
+  }
+
+  private void showAll() {
+    if (!ready) return;
+    showServers();
+    showPermissionState();
   }
 
   private Ui.Page page;
@@ -232,6 +265,7 @@ public final class MainActivity extends Activity {
   private android.widget.Button allowNearby;
 
   private void showPermissionState() {
+    if (!ready) return;
     boolean granted = hasLocalNetwork(this);
     allowNearby.setText(Permissions.allowLabel(this, LOCAL_NETWORK, R.string.allow_nearby));
     // The banner only matters once there are servers to reach.
@@ -242,11 +276,10 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
-    Uploads.recover(this);
+    resumed = true;
     Uploads.listen(refresh);
     Problems.listen(refresh);
-    showServers();
-    showPermissionState();
+    showAll();
   }
 
   /*
@@ -269,6 +302,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onPause() {
     super.onPause();
+    resumed = false;
     Uploads.unlisten(refresh);
     Problems.unlisten(refresh);
     discovery.stop();
@@ -293,6 +327,7 @@ public final class MainActivity extends Activity {
   }
 
   private void showServers() {
+    if (!ready) return;
     List<Servers.Server> current = Servers.get(this).all();
     String state = cardsState(current);
     if (state.equals(shown) && parkedId == null) return;

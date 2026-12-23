@@ -126,6 +126,9 @@ About) you tested. You will get an answer as soon as I can manage; this is a one
   puts the job in line with the switch, asking GitHub nothing.
 - **Saves** (`Uploads.java`, `engine/upload.go`): a file on the server is replaced only by a
   complete upload; on NFS the temporary file is owner-only while it uploads (`engine/nfs`).
+- **Small pictures of photos** (`Thumbs.java`): the thumbnails Files shows are kept in the app's
+  private cache, not encrypted, about 48 MB at most, and left out of backup. A server's are deleted when
+  it is removed. No other app can read them there; Files gets each one through the provider.
 - **The update check** (`UpdateCheck.java`): one GET to GitHub's public latest-release address
   with no identifiers. It follows no redirect, reads at most 64 KB within 30 seconds, and takes
   only the version tag from the answer. The page "View release" opens is fixed in the app, never

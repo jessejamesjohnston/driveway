@@ -265,7 +265,7 @@ with_servers() {
 
 unit_tests() {
   jvm_tests || return 1
-  (cd engine && go vet ./... && go test -count=1 ./...)
+  (cd engine && go vet ./... && go test -count=1 -timeout 30m ./...)
 }
 
 DEBUG= BUNDLE=
@@ -286,7 +286,7 @@ case ${1:-} in
     # The app's plain-Java logic first (no device needed), then the engine.
     jvm_tests || exit 1
     status=0
-    with_servers bash -c 'cd engine && go vet ./... && DRIVEWAY_SERVERS=1 go test -count=1 ./...' || status=$?
+    with_servers bash -c 'cd engine && go vet ./... && DRIVEWAY_SERVERS=1 go test -count=1 -timeout 30m ./...' || status=$?
     echo "Not part of this run: the kernel NFS checks (DRIVEWAY_KNFS, docs/TESTING.md) and the" \
       "on-emulator harness (tools/harness.sh)."
     exit $status ;;

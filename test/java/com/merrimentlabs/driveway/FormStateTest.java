@@ -49,6 +49,9 @@ public final class FormStateTest {
     // file arrives (the one closed on top of it cleared that).
     String resume = PermissionsTest.body(server, "  protected void onResume()");
     check(resume.contains("live = this;"), "the form in front is the one a key or a picked file arrives on");
+    // One that arrived while the other form was in front gave that one's buttons back, not this one's.
+    check(resume.indexOf("lockForm();") > resume.indexOf("live = this;"),
+        "a form that comes back to the front turns Connect and Test on again if its file arrived meanwhile");
 
     // A key made after its form went away (or while a run checks the draft) is dropped: the
     // private half is not left in memory.

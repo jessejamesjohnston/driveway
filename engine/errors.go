@@ -58,6 +58,9 @@ func classify(err error) error {
 		return tag("notempty", err)
 	case strings.Contains(s, "invalidbucketname"):
 		return tag("bucketname", err)
+	// Google's words for "asked too often" speak of a quota too; its account isn't full.
+	case strings.Contains(s, "ratelimitexceeded"):
+		return tag("other", err)
 	case strings.Contains(s, "no space"), strings.Contains(s, "disk full"), strings.Contains(s, "disk_full"),
 		strings.Contains(s, "quota"), strings.Contains(s, "insufficient storage"), strings.Contains(s, "507 insufficient"),
 		strings.Contains(s, "ssh_fx_failure"), strings.Contains(s, "nfs3err_nospc"), strings.Contains(s, "nfs3err_dquot"):
@@ -71,7 +74,9 @@ func classify(err error) error {
 		return tag("auth", err)
 	case strings.Contains(s, "permission denied"), strings.Contains(s, "access denied"), strings.Contains(s, "access is denied"),
 		strings.Contains(s, "403 forbidden"), strings.Contains(s, "forbidden"), strings.Contains(s, "nfs3err_acces"),
-		strings.Contains(s, "nfs3err_perm"), errors.Is(err, os.ErrPermission):
+		strings.Contains(s, "nfs3err_perm"), strings.Contains(s, "insufficientfilepermissions"),
+		strings.Contains(s, "access violation"), // Mega
+		errors.Is(err, os.ErrPermission):
 		return tag("denied", err)
 	}
 	return tag("other", err)

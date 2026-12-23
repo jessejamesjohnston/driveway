@@ -46,9 +46,17 @@ func (c *counter) Read(b []byte) (int, error) {
 	return n, err
 }
 
+// Seek starts the count again with the content (an upload sent twice).
+func (c *counter) Seek(offset int64, whence int) (int64, error) {
+	n, err := c.Reader.(io.Seeker).Seek(offset, whence)
+	c.done = n
+	return n, err
+}
+
 // UploadWithProgress writes the local file src to p on the server, without
 // ever leaving p half-written: it uploads to a temporary name beside p, checks
 // the size, then renames it over p. If anything fails, p is as it was.
+// (Services where two files can share a name have their own way: samename.go.)
 // Progress is reported to prog (which may be nil).
 func UploadWithProgress(id, p, src string, prog Progress) (err error) {
 	defer scrub(&err)
@@ -64,7 +72,8 @@ func UploadWithProgress(id, p, src string, prog Progress) (err error) {
 	// The temporary name comes from the local copy: a save resumed after
 	// Driveway was stopped writes over its own unfinished temporary file
 	// instead of leaving it.
-	return upload(ctx(), id, p, &counter{Reader: in, prog: prog, total: st.Size()}, st.Size(), st.ModTime(), src)
+	return upload(ctx(), &save{id: id, p: clean(p), tmp: tempName(clean(p), src), note: swapNote(id, clean(p), src),
+		body: &counter{Reader: in, prog: prog, total: st.Size()}, size: st.Size(), mtime: st.ModTime()})
 }
 
 // createLimit bounds CreateNew's work once connected (looking for a free
@@ -117,7 +126,10 @@ func CreateNew(id, dir, name string, folder bool, taken string) (_ string, err e
 			if folder {
 				return pick, classify(f.Mkdir(c, p))
 			}
-			return pick, upload(c, id, p, bytes.NewReader(nil), 0, time.Now(), "create:"+p)
+			err = upload(c, &save{id: id, p: p, tmp: tempName(p, "create:"+p), body: bytes.NewReader(nil), mtime: time.Now(), fresh: true})
+			if err == nil {
+				return pick, nil
+			}
 		}
 		if !strings.HasPrefix(err.Error(), "[exists]") {
 			return "", err
@@ -144,26 +156,95 @@ func freeName(taken map[string]bool, name string) string {
 	}
 }
 
-// upload puts size bytes from body at p by way of a temporary name made from
-// key (the same key, the same temporary name).
-func upload(c context.Context, id, p string, body io.Reader, size int64, mtime time.Time, key string) error {
-	f, err := remote(c, id)
+// tempName is the name beside p an upload to it goes to first, made from key
+// (the same key, the same temporary name).
+func tempName(p, key string) string {
+	sum := sha1.Sum([]byte(key))
+	return path.Join(parent(p), ".driveway-"+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
+}
+
+// save is one file on its way to a server.
+type save struct {
+	id    string // the server
+	p     string // where the file goes
+	tmp   string // the temporary name beside p
+	body  io.ReadSeeker
+	size  int64
+	mtime time.Time
+	note  string // a local file for saveBeside's note, "" to keep none
+	fresh bool   // a new document: never to be written over anything at p
+}
+
+// info describes the save's content to rclone, to be stored under name.
+func (s *save) info(f fs.Fs, name string) fs.ObjectInfo {
+	return object.NewStaticObjectInfo(name, s.mtime, s.size, true, nil, f)
+}
+
+// content is the save's content from its start. A local copy that ends early
+// fails the upload instead of being stored short.
+func (s *save) content() (io.Reader, error) {
+	if _, err := s.body.Seek(0, io.SeekStart); err != nil {
+		return nil, tag("other", err)
+	}
+	return &whole{r: s.body, left: s.size}, nil
+}
+
+// whole reads left bytes from r, and fails if r ends before that.
+type whole struct {
+	r    io.Reader
+	left int64
+}
+
+func (w *whole) Read(b []byte) (int, error) {
+	n, err := w.r.Read(b)
+	w.left -= int64(n)
+	if err == io.EOF && w.left > 0 {
+		err = fmt.Errorf("the copy on this device ended %d bytes early", w.left)
+	}
+	return n, err
+}
+
+// upload puts s at its place on the server.
+func upload(c context.Context, s *save) error {
+	f, err := remote(c, s.id)
 	if err != nil {
 		return err
 	}
-	p = clean(p)
+	if f.Features().DuplicateFiles {
+		return saveWhereNamesRepeat(c, f, s)
+	}
 	if f.Features().Move == nil {
 		// No rename on this service (object stores): a single upload
 		// replaces the object whole, or not at all.
-		o, err := f.Put(c, body, object.NewStaticObjectInfo(p, mtime, size, true, nil, f))
+		body, err := s.content()
+		if err != nil {
+			return err
+		}
+		o, err := f.Put(c, body, s.info(f, s.p))
 		if err != nil {
 			return classify(err)
 		}
-		return sizeCheck(o, size)
+		return sizeCheck(o, s.size)
 	}
-	sum := sha1.Sum([]byte(key))
-	tmp := path.Join(parent(p), ".driveway-"+hex.EncodeToString(sum[:4])+"-"+capName(path.Base(p)))
-	o, err := f.Put(c, body, object.NewStaticObjectInfo(tmp, mtime, size, true, nil, f))
+	o, err := putTemp(c, f, s)
+	if err != nil {
+		return err
+	}
+	if err := replace(c, f, o, s.p); err != nil {
+		removeTemp(o)
+		return err
+	}
+	return nil
+}
+
+// putTemp uploads s under its temporary name and checks its size; nothing is
+// left there if that fails.
+func putTemp(c context.Context, f fs.Fs, s *save) (fs.Object, error) {
+	body, err := s.content()
+	if err != nil {
+		return nil, err
+	}
+	o, err := f.Put(c, body, s.info(f, s.tmp))
 	// Tidying up after a failure is best effort and short, and has its own
 	// limit: a create whose upload ran out of time still removes what it
 	// left, up to tidyLimit past the call's end.
@@ -172,24 +253,29 @@ func upload(c context.Context, id, p string, body io.Reader, size int64, mtime t
 	if err != nil {
 		if o != nil {
 			_ = o.Remove(tidy)
-		} else if old, nerr := f.NewObject(tidy, tmp); nerr == nil {
+		} else if old, nerr := f.NewObject(tidy, s.tmp); nerr == nil {
 			_ = old.Remove(tidy)
 		}
 		// A failed upload can leave the server holding the deleted temporary
 		// file open (rclone's SFTP keeps the handle), so its space isn't freed
 		// until the connection closes: close them.
-		reset(id)
-		return classify(err)
+		reset(s.id)
+		return nil, classify(err)
 	}
-	if err := sizeCheck(o, size); err != nil {
+	if err := sizeCheck(o, s.size); err != nil {
 		_ = o.Remove(tidy)
-		return err
+		return nil, err
 	}
-	if err := replace(c, f, o, p); err != nil {
-		_ = o.Remove(tidy)
-		return err
-	}
-	return nil
+	return o, nil
+}
+
+// removeTemp removes an upload that isn't going to its place after all.
+// It reports whether the file is gone.
+func removeTemp(o fs.Object) bool {
+	tidy, cancel := context.WithTimeout(context.Background(), tidyLimit)
+	defer cancel()
+	err := o.Remove(tidy)
+	return err == nil || isGone(err)
 }
 
 // tidyLimit bounds removing a failed upload's temporary file, or a failed

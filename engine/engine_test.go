@@ -72,6 +72,12 @@ func conformance(t *testing.T, id, dir string) {
 	if len(es) != 2 || es[0].Name != "a.bin" || es[0].Size != int64(len(data)) || !es[1].Dir {
 		t.Fatalf("listing: %s", ls)
 	}
+	if b, err := Head(id, dir+"/a.bin", 68<<10, 10_000); err != nil || !bytes.Equal(b, data[:68<<10]) {
+		t.Fatalf("the first 68 KB: %d bytes, %v", len(b), err)
+	}
+	if _, got := searchFor(t, id, dir, "A.B"); len(got) != 1 || got[0] != "a.bin" {
+		t.Fatalf("searching for A.B found %q", got)
+	}
 	if strings.Contains(ls, ".driveway-") {
 		t.Fatalf("temporary file left behind: %s", ls)
 	}

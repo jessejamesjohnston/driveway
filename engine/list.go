@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"path"
 	"sort"
+	"strings"
 
 	"github.com/rclone/rclone/fs"
 )
@@ -22,6 +23,9 @@ type entry struct {
 	Size  int64  `json:"size"`
 	MTime int64  `json:"mtime"` // milliseconds since the epoch, 0 if unknown
 	Mime  string `json:"mime,omitempty"`
+	// NoSave is the error category a save over it would fail with (a Google
+	// document, a shortcut), "" for a file that takes one.
+	NoSave string `json:"nosave,omitempty"`
 }
 
 // toEntry reads a listing's item into an entry; a folder has no size and no type.
@@ -36,6 +40,11 @@ func toEntry(e fs.DirEntry) entry {
 		out.Size = 0
 	} else {
 		out.Mime = fs.MimeTypeFromName(e.Remote())
+		if o, ok := e.(fs.Object); ok && o.Fs().Features().DuplicateFiles {
+			if err := cantSaveOver(o); err != nil {
+				out.NoSave, _, _ = strings.Cut(strings.TrimPrefix(err.Error(), "["), "]")
+			}
+		}
 	}
 	return out
 }
@@ -51,6 +60,7 @@ func List(id, dir string) (_ string, err error) {
 	if err != nil {
 		return "", classify(err)
 	}
+	noteRepeats(f, id, clean(dir), es)
 	out := make([]entry, 0, len(es))
 	for _, e := range es {
 		out = append(out, toEntry(e))
@@ -70,6 +80,13 @@ func Stat(id, p string) (_ string, err error) {
 	defer done()
 	w, cancel := op(c)
 	defer cancel()
+	if f.Features().DuplicateFiles {
+		// Looked for anew: an edit starts here, and has to be of the newest.
+		if o, err := newestAt(w, f, id, clean(p)); err == nil {
+			b, _ := json.Marshal(toEntry(o))
+			return string(b), nil
+		}
+	}
 	return stat(w, f, p)
 }
 

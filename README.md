@@ -43,6 +43,11 @@ app that opens or saves files.
   with the server in Files.
 - **Files open as you read them.** A video seeks and a long PDF jumps to a page without
   downloading the whole file first.
+- **Photos look like photos.** Files shows a small picture of each one. For a camera's JPEG that
+  takes about 70 KB from the start of the file, however large the photo is. Pictures without one
+  inside get one up to 4 MB, and not on a metered connection.
+- **Search a server by name.** Files' search box looks through the server's folders and shows
+  matches as it finds them. It stops at 3,000 folders, 500 matches or a minute, and says so.
 - **Saves are whole or not at all.** Driveway keeps a copy of what you save until the server
   has it, and replaces the old file only once the new one has fully arrived. If the
   connection drops, the server in Driveway and a notification offer Try again.
@@ -97,7 +102,9 @@ Merriment Labs. What it contacts:
 
 The servers you add, with their passwords, keys and sign-in tokens, are stored on your device,
 encrypted with an Android Keystore key, and left out of Android backup. While you save, a copy
-of the file stays on the device until the server has it. The
+of the file stays on the device until the server has it. The small pictures Files shows of your
+photos stay in the app's cache (about 48 MB at most), so they are fetched once, and a server's are deleted
+when you remove it. The
 [privacy policy](https://merrimentlabs.com/privacy/driveway) has the details.
 
 ## Install
@@ -138,7 +145,8 @@ is a path on it. A listing answers at once with what it has and fills in when th
 replies, because Files stops a provider that takes too long; each call Files waits on has one
 deadline inside the time Files allows. Reads stream the range the app asks for. A save is
 staged on the device, uploaded under a temporary name beside the original, checked, and
-renamed over it. A foreground service keeps a save or copy going behind another app.
+renamed over it. On Google Drive, where two files can share a name and a rename replaces nothing,
+a save gives the file new content instead. A foreground service keeps a save or copy going behind another app.
 [docs/DESIGN.md](docs/DESIGN.md) has the whole design.
 
 **rclone, compiled in.** The file engine is [rclone](https://rclone.org) v1.75.1, built into
@@ -174,8 +182,9 @@ bundletool, the R8 jar that D8 runs from, and the Docker test images are pinned 
 versions (the SDK's build-tools are not), and `javac -Xlint:all` runs with warnings as errors.
 
 **Tests.** `test/servers` runs SFTP, SMB, NFS, WebDAV, S3 and FTP servers in Docker,
-and `./build.sh test` runs the engine's checks against all of them: 193 Go tests (with 89
-subtests), including a fake backend that fails at every step of a save, an NFS check that
+and `./build.sh test` runs the engine's checks against all of them: 232 Go tests (with 191
+subtests), including a fake backend that fails at every step of a save, a stand-in for Google Drive
+that fails, cuts or loses the answer to every request of one, an NFS check that
 an operation given up on mid-flight changes nothing afterward, and a check that generates
 62,370 addresses, most with a password typed in, and puts each into every one of the 72 address
 settings rclone has (about 5.2 million checks): none is accepted with the password left in it,
@@ -192,7 +201,8 @@ follows, and the layout, keyboard and focus rules the screens keep. On an emulat
 (`tools/screens.sh`), and the browser sign-ins run end to end against a stand-in provider
 (`tools/signin-harness.sh`). CI runs the build and the Docker-backed tests
 on every pull request. Driveway has also been checked by hand on phone, tablet and
-large-screen emulators and on a Googlebook. [docs/TESTING.md](docs/TESTING.md) has the
+large-screen emulators and on a Googlebook. Not checked against the real services: how
+saves replace a file on MEGA, 1Fichier, Gofile and Uloz.to, which was only run against a stand-in. [docs/TESTING.md](docs/TESTING.md) has the
 commands.
 
 **How this is built.** I'm a product manager who builds. I decide what each app does, how it
@@ -229,10 +239,8 @@ has the steps, including signing a build with your own key.
 
 ## Roadmap
 
-Next:
-
-- Signing in with your account to more services, where Driveway can do it with a registration
-  of its own rather than borrowing rclone's.
+Next, where a service allows it: signing in with your account to more services, through a
+registration of Driveway's own rather than rclone's.
 
 Not planned:
 

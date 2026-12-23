@@ -189,9 +189,13 @@ final class Permissions {
     return canAsk(a, p) ? allowRes : R.string.open_settings;
   }
 
-  /** Driveway's notification settings page in Android's settings. */
+  /** Driveway's notification settings page in Android's settings, or App info on a device without that page. */
   static void notificationSettings(Activity a) {
-    a.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
+    try {
+      a.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
+    } catch (android.content.ActivityNotFoundException e) {
+      appInfo(a);
+    }
   }
 
   static void appInfo(Activity a) {

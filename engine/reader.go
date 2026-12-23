@@ -42,7 +42,7 @@ func Open(id, p string) (_ *Reader, err error) {
 	defer done()
 	w, cancel := op(c)
 	defer cancel()
-	o, err := f.NewObject(w, clean(p))
+	o, err := objectAt(w, f, id, clean(p))
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -129,7 +129,7 @@ func (r *Reader) reconnect() error {
 	if err != nil {
 		return err
 	}
-	o, err := f.NewObject(ctx(), r.obj.Remote())
+	o, err := objectAt(ctx(), f, r.id, r.obj.Remote())
 	if err != nil {
 		return classify(err)
 	}

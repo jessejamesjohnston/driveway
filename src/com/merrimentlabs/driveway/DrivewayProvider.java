@@ -2,8 +2,11 @@
 package com.merrimentlabs.driveway;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.database.MatrixCursor;
+import android.graphics.Point;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -175,8 +178,8 @@ public final class DrivewayProvider extends DocumentsProvider {
           .add(Root.COLUMN_DOCUMENT_ID, docId(s.id, ""))
           .add(Root.COLUMN_TITLE, s.label)
           .add(Root.COLUMN_SUMMARY, s.summary())
-          .add(Root.COLUMN_FLAGS, Kinds.readOnly(s.backend) ? Root.FLAG_SUPPORTS_IS_CHILD
-              : Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD)
+          .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_IS_CHILD | Root.FLAG_SUPPORTS_SEARCH
+              | (Kinds.readOnly(s.backend) ? 0 : Root.FLAG_SUPPORTS_CREATE))
           .add(Root.COLUMN_ICON, R.drawable.ic_server)
           .add(Root.COLUMN_MIME_TYPES, "*/*");
     }
@@ -201,14 +204,10 @@ public final class DrivewayProvider extends DocumentsProvider {
     }
     String path = pathOf(documentId);
     Listing l = listings.get(docId(s.id, parentOf(path)));
-    if (l != null && l.entries != null && System.currentTimeMillis() - l.at < FRESH_MS) {
-      for (int i = 0; i < l.entries.length(); i++) {
-        JSONObject e = l.entries.optJSONObject(i);
-        if (e.optString("name").equals(nameOf(path))) {
-          addRow(c, documentId, overlay(s, path, e), s);
-          return c;
-        }
-      }
+    JSONObject known = l != null && System.currentTimeMillis() - l.at < FRESH_MS ? listed(s, path) : null;
+    if (known != null) {
+      addRow(c, documentId, overlay(s, path, known), s);
+      return c;
     }
     try {
       addRow(c, documentId, overlay(s, path, new JSONObject(Engine.stat(s.id, remotePath(s, documentId)))), s);
@@ -227,6 +226,16 @@ public final class DrivewayProvider extends DocumentsProvider {
     return c;
   }
 
+  /** The file or folder as its folder's last listing had it, however long ago, or null. */
+  private JSONObject listed(Servers.Server s, String path) {
+    Listing l = listings.get(docId(s.id, parentOf(path)));
+    for (int i = 0; l != null && l.entries != null && i < l.entries.length(); i++) {
+      JSONObject e = l.entries.optJSONObject(i);
+      if (e.optString("name").equals(nameOf(path))) return e;
+    }
+    return null;
+  }
+
   /** A file with a save still uploading shows the saved size and time. */
   private static JSONObject overlay(Servers.Server s, String path, JSONObject e) {
     File p = Uploads.pending(s.id, join(s.folder, path));
@@ -242,15 +251,19 @@ public final class DrivewayProvider extends DocumentsProvider {
     boolean dir = e.optBoolean("dir");
     String name = e.optString("name");
     long mtime = e.optLong("mtime");
+    String mime = dir ? Document.MIME_TYPE_DIR : mimeOf(name, e.optString("mime"));
+    // A read-only service: reading and copying elsewhere is all there is.
+    int flags = Kinds.readOnly(s.backend) ? 0 : dir ? DIR_FLAGS
+        : e.optString("nosave").isEmpty() ? FILE_FLAGS : FILE_FLAGS & ~Document.FLAG_SUPPORTS_WRITE;
+    if (!dir && Thumbs.possible(mime, e.optLong("size"))) flags |= Document.FLAG_SUPPORTS_THUMBNAIL;
     c.newRow()
         .add(Document.COLUMN_DOCUMENT_ID, docId)
         .add(Document.COLUMN_DISPLAY_NAME, name)
-        .add(Document.COLUMN_MIME_TYPE, dir ? Document.MIME_TYPE_DIR : mimeOf(name, e.optString("mime")))
+        .add(Document.COLUMN_MIME_TYPE, mime)
         // (-1: the service doesn't know until the file is made, e.g. a Google Docs document.)
         .add(Document.COLUMN_SIZE, dir || e.optLong("size") < 0 ? null : e.optLong("size"))
         .add(Document.COLUMN_LAST_MODIFIED, mtime > 0 ? mtime : null)
-        // A read-only service: reading and copying elsewhere is all there is.
-        .add(Document.COLUMN_FLAGS, Kinds.readOnly(s.backend) ? 0 : dir ? DIR_FLAGS : FILE_FLAGS);
+        .add(Document.COLUMN_FLAGS, flags);
   }
 
   static String mimeOf(String name, String fallback) {
@@ -296,6 +309,39 @@ public final class DrivewayProvider extends DocumentsProvider {
         if (name.startsWith(".driveway-") && !name.startsWith(".driveway-old-")) continue;
         addRow(c, docId(s.id, join(parent, e.optString("name"))), overlay(s, join(parent, e.optString("name")), e), s);
       }
+    }
+    c.setExtras(extras);
+    return c;
+  }
+
+  private final Searches searches = new Searches(io);
+
+  /**
+   * Files and folders on the server whose names hold query, as they are found
+   * (Searches). The engine looks through the folders itself, and stops at a
+   * limit, which Files then says above the list.
+   */
+  @Override
+  public Cursor querySearchDocuments(String rootId, String query, String[] projection) throws FileNotFoundException {
+    MatrixCursor c = new MatrixCursor(projection != null ? projection : DOC_COLUMNS);
+    String wanted = query == null ? "" : query.trim();
+    if (wanted.isEmpty()) return c;
+    SessionService.touch(getContext());
+    Servers.Server s = server(docId(rootId, ""));
+    Uri uri = DocumentsContract.buildSearchDocumentsUri(Servers.AUTHORITY, rootId, query);
+    c.setNotificationUri(getContext().getContentResolver(), uri);
+    Searches.State found = searches.ask(s.id, s.folder, wanted,
+        () -> getContext().getContentResolver().notifyChange(uri, null));
+    for (int i = 0; i < found.hits.length(); i++) {
+      JSONObject e = found.hits.optJSONObject(i);
+      addRow(c, docId(s.id, e.optString("path")), overlay(s, e.optString("path"), e), s);
+    }
+    Bundle extras = new Bundle();
+    if (!found.done) extras.putBoolean(DocumentsContract.EXTRA_LOADING, true);
+    if (found.error != null) {
+      extras.putString(DocumentsContract.EXTRA_ERROR, Errors.explain(getContext(), s, found.error));
+    } else if (found.limited) {
+      extras.putString(DocumentsContract.EXTRA_INFO, getContext().getString(R.string.search_limited));
     }
     c.setExtras(extras);
     return c;
@@ -567,6 +613,7 @@ public final class DrivewayProvider extends DocumentsProvider {
 
   /** The folder changed: forget its listing and have Files fetch it again. */
   void notifyChildren(String parentDocumentId) {
+    searches.forget(serverOf(parentDocumentId));
     synchronized (gens) {
       gens.merge(parentDocumentId, 1, Integer::sum);
       listings.remove(parentDocumentId);
@@ -576,6 +623,30 @@ public final class DrivewayProvider extends DocumentsProvider {
   }
 
   // Opening files.
+
+  @Override
+  public AssetFileDescriptor openDocumentThumbnail(String documentId, Point sizeHint, CancellationSignal signal)
+      throws FileNotFoundException {
+    long end = Thumbs.deadline();
+    Servers.Server s = server(documentId);
+    SessionService.touch(getContext());
+    String path = remotePath(s, documentId);
+    try {
+      JSONObject e = listed(s, pathOf(documentId));
+      if (e == null) e = searches.hit(s.id, pathOf(documentId));
+      if (e == null) e = new JSONObject(Engine.stat(s.id, path));
+      e = overlay(s, pathOf(documentId), e);
+      String mime = mimeOf(nameOf(path), e.optString("mime"));
+      if (e.optBoolean("dir") || !Thumbs.possible(mime, e.optLong("size"))) throw new FileNotFoundException("no thumbnail");
+      return Thumbs.open(getContext(), s.id, path, mime, e, Uploads.pending(s.id, path), signal, end);
+    } catch (FileNotFoundException | android.os.OperationCanceledException e) {
+      throw e;
+    } catch (Exception e) {
+      // The icon stands in for it, and the folder's own listing says what is wrong with the server.
+      Logs.w("no thumbnail of " + path + ": " + e.getMessage());
+      throw new FileNotFoundException("no thumbnail");
+    }
+  }
 
   @Override
   public ParcelFileDescriptor openDocument(String documentId, String mode, CancellationSignal signal)
@@ -650,14 +721,18 @@ public final class DrivewayProvider extends DocumentsProvider {
 
   /**
    * Writes go into a local copy; when the app closes the file, the copy is
-   * uploaded under a temporary name and renamed over the original, so the
-   * file on the server is always whole: the old version or the new one.
+   * uploaded so that the file on the server is always whole: the old version
+   * or the new one (engine/upload.go).
    */
   private ParcelFileDescriptor openWrite(StorageManager sm, Servers.Server s, String docId, String path, String mode)
       throws Exception {
     Context ctx = getContext();
     // Refused before anything is staged: the upload could only fail.
     if (Kinds.readOnly(s.backend)) throw new FileNotFoundException(ctx.getString(R.string.err_read_only, s.label));
+    JSONObject listed = listed(s, pathOf(docId));
+    if (listed != null && !listed.optString("nosave").isEmpty()) {
+      throw new IOException("[" + listed.optString("nosave") + "] refused before it was written");
+    }
     File local = Uploads.newLocalFile(ctx);
     // The save's generation: newer opens win over older ones, whatever order they close in.
     long gen = Uploads.nextGen();

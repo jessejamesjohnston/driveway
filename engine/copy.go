@@ -79,7 +79,7 @@ func copyTo(call context.Context, f fs.Fs, id, from, to string) error {
 	if cp == nil {
 		return tag("unsupported", errors.New("this service can't copy on the server"))
 	}
-	o, err := f.NewObject(c, from)
+	o, err := objectAt(c, f, id, from)
 	if err != nil {
 		return classify(err)
 	}

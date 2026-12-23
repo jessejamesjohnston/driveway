@@ -31,15 +31,61 @@ in the same engine call.
 each read fetches that range from the server, reusing one stream while reads
 are sequential and reopening at the new offset after a jump.
 
+**A thumbnail costs the start of a file** (Thumbs.java, `Head` in engine/thumb.go).
+Cameras put a small picture near the start of each photo, so one read of 68 KB
+serves a JPEG of any size. Only a picture of up to 4 MB without one is fetched
+whole, never on a metered connection, and decoded at 512 pixels at most. Four are
+made at a time, one scrolled away before its turn is dropped, and each is kept in
+the app's cache (48 MB, by path, size and time; a removed server's go with it).
+2,000 photos of 4 MB on an emulator: 138 MB received over WebDAV and 194 MB over
+SFTP for the whole folder, 30 MB more memory, nothing received the second time.
+SFTP reads them on a second connection: rclone otherwise asks for 2 MB ahead of
+every read, 5.7 GB for that folder.
+
+**Search looks through the folders itself** (engine/search.go, Searches.java), since
+few services can: the top ones first, four at a time, by any part of a name. Files
+gets what was found so far and is told when there is more. It stops after 3,000
+folders, 500 matches or a minute, and Files then says some may be missing; hidden
+folders and a server's own copies (`@eaDir`, `#recycle`, snapshots) are passed over.
+A search nobody asks about any more stops. Files' search of Recent files doesn't
+reach servers.
+
+**The first screen doesn't wait for the engine.** Loading it (rclone sets up every
+service it knows) was the longest step of a start, so MainActivity loads it on a
+thread of its own: the title and buttons show at once, the cards when it is ready.
+
 **Writes are whole or not at all.** Opening for writing returns a proxy file
 descriptor over a local file. When the app closes it, Driveway uploads under a
 temporary name beside the original (`.driveway-…`, hidden from listings),
 checks the size, and renames it over the original. Most protocols replace in
 one step (SFTP posix-rename, SMB ReplaceIfExists, WebDAV Overwrite, NFS
 RENAME); otherwise the old file is moved aside first and put back on failure.
+Services where two files can share a name have no rename that replaces, so
+they save another way (next paragraph).
 Android reports the save as done when the app closes the file, before the
 upload; a failure later shows a notification with Try again, and the bytes
 stay on the device until the server has them.
+
+**Where names repeat, a save goes by the file, not its name** (engine/samename.go).
+On Google Drive a file is an ID, a folder can hold two of one name, and a
+rename onto a taken name leaves both. So a save there gives the file it has new
+content: same ID, links and sharing, the content before it in its version
+history, and nothing changed until the upload ends. A lost answer is harmless,
+since trying again gives the same file the same content. If the file was moved
+or put in the trash while the content was on its way, it is saved at its place
+as well. (If its folder was renamed in that time, the file is in the folder under
+the new name.) On Mega, 1Fichier, Gofile, Uloz.to and put.io rclone has no such update
+(put.io's deletes the old file before it uploads), so the new file is uploaded
+under a temporary name, given the old one's name, and only then is the old one
+deleted: there is a whole file at the name throughout, for a moment two. A note
+on the device says which is which, so the file's next save finishes a swap that
+was cut off between those steps, even after Driveway was stopped, and Discard
+undoes it. A save deletes only the file it set out to replace, and nothing if
+that one changed meanwhile. (Mega's library reported requests that never got
+through as done, so the engine builds with a fixed copy, engine/third_party/go-mega.) A name that already holds two files keeps both: the newest one is
+the one that opens and the one a save goes to, and Driveway refuses to rename,
+move or delete by such a name. A Google document (shown as the Office file it
+exports to) and a Drive shortcut take no save.
 
 **Android 15 to 17.** Network is cut for apps in the background, and a
 provider only counts as foreground while the app using it is on screen: a

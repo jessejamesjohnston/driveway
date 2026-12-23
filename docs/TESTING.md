@@ -12,6 +12,32 @@ adb shell pm grant com.merrimentlabs.driveway android.permission.ACCESS_LOCAL_NE
 tools/harness.sh                                    # through Android's documents API, on an emulator
 ```
 
+Saves on Google Drive run through rclone's own Drive backend against a stand-in for Google
+(`engine/fakedrive`), which keeps files by ID, lets names repeat, lists in either order and can
+fail, cut or lose the answer to any request:
+
+- `TestDriveSaveCutAnywhere` fails each request of a save in turn, six ways, briefly and for
+  good, for a small file and one sent in parts, over a file and as a new one. After each the name
+  holds a whole file, the old or the new, and trying again leaves one file and nothing else. It
+  does the same for the services saved to by renaming.
+- `TestDriveSaveKilledAnywhere` kills the saving process at each request and sends the same local
+  copy from a new one.
+- `TestDriveRules` states what those saves count on Google for. `tools/drive-check.sh` runs that
+  same check on a real account; run it when rclone's Drive backend is updated, and before a release
+  that changed how a save there works. It says how to get the token it asks for (one hour, only the
+  files the check makes), ends in PASSED or in NOT PASSED and why, and puts its one folder in the
+  trash (`TestDriveRulesTidy`), also when it is stopped half way.
+
+A debug build on an emulator with root can use the same stand-in through Files. `cd engine && go run
+./fakedrive/run -out DIR` serves it on port 18443 and writes `ca.pem` and `key.json`. Put `ca.pem` in
+`/data/misc/keychain/certs-added` as `$(openssl x509 -subject_hash_old -noout -in ca.pem).0`
+(folder 755, file 644), send the app's port 443 there (`iptables -t nat -A OUTPUT -p tcp --dport 443
+-m owner --uid-owner UID -j DNAT --to-destination HOST:18443`, with the address the emulator has for
+this machine as HOST) and refuse it IPv6 (`ip6tables -A OUTPUT -m owner --uid-owner UID -j REJECT`),
+or it reaches the real Google. Then add a server with
+`tools/act.sh add` (backend `drive`, `root_folder_id` `root0`, `key.json` as the key).
+`https://127.0.0.1:18443/state` lists the files, and `/fault` makes requests fail.
+
 Credentials are taken out of errors and log lines twice, once in the engine (Go) and once in the
 app (Java). Both layers run the same cases, kept in `test/redact_cases.json`: each case is an input
 and the exact text that must come out. Add a case there and both test suites check it. Around
@@ -144,7 +170,8 @@ and laptop sizes, the laptop ones in desktop (freeform) windows, and saves a scr
 More harness actions, one at a time (`tools/act.sh ACTION ID [key value]...`; `add` never
 prints PASS, so run it with `WAIT=4` rather than waiting out the default 600 s):
 `bigio mb N` (save, upload, byte-compare), `save`/`check name N mb M [wait 1]`,
-`copy name N` (server-side copy), `editinplace` (an "rw" edit, reopened at
+`thumbs path P [threads N] [expect N]` (every thumbnail in a folder: how many, how long, bytes
+received, memory), `search query Q [expect N]`, `copy name N` (server-side copy), `editinplace` (an "rw" edit, reopened at
 once), `list path P` (timed listing), `doc op delete|rename|move|read|rw path P
 [to T]` (one provider call as Files makes it, timed; `rw` opens to edit,
 reads and closes unchanged, and checks the card asks for nothing after),

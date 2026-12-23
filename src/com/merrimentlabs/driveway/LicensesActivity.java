@@ -18,8 +18,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Open-source licenses: Driveway's own license first, then every component
  * it is built with (assets/licenses.json, made by tools/licenses.py), each
- * opening its full license text as a page of its own. MPL-2.0 components
- * say where their source is.
+ * opening its full license text as a page of its own. MPL-2.0 components,
+ * and those that are not as their authors made them, say where their source is.
  */
 public final class LicensesActivity extends Activity {
   /** Which text to show: a component's index, OWN for Driveway's license; absent for the list. */
@@ -95,7 +95,11 @@ public final class LicensesActivity extends Activity {
       title = c.optString("name");
       String text = d.optJSONArray("texts").optString(c.optInt("text"));
       String source = c.optString("source");
-      body = source.isEmpty() ? text : getString(R.string.license_source, source) + "\n\n" + text;
+      // Whether the copy compiled in is as its authors made it (tools/licenses.py).
+      String use = c.optString("use");
+      int how = use.equals("changed") ? R.string.license_changed : use.equals("own") ? R.string.license_replaced
+          : R.string.license_source;
+      body = source.isEmpty() ? text : getString(how, source) + "\n\n" + text;
     }
     col.addView(Ui.topBar(this, title, v -> finish()));
     LinearLayout card = Ui.card(this);

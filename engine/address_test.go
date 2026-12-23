@@ -256,6 +256,9 @@ var describesAddress = regexp.MustCompile(`(?i)\burl\b|endpoint|\bhost|address|s
 func TestEveryAddressSettingClassified(t *testing.T) {
 	seen := map[string]bool{}
 	for _, ri := range fs.Registry {
+		if driveAlias[ri.Name] {
+			continue // the checks' own, with Google Drive's settings
+		}
 		for _, o := range ri.Options {
 			name := ri.Name + "." + o.Name
 			seen[name] = true

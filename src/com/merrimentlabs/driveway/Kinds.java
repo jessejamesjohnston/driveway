@@ -296,6 +296,13 @@ final class Kinds {
     return false;
   }
 
+  /** Whether the server is the person's site at a hosted service, given by the site's name (Files.com). */
+  static boolean hostedSite(Kind k) {
+    if (k == null) return false;
+    for (Field f : k.fields) if (f.key.equals("site")) return true;
+    return false;
+  }
+
   /** Whether the kind has User name and Password settings of its own (user and pass). */
   static boolean takesLogin(Kind k) {
     boolean user = false, pass = false;

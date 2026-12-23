@@ -156,6 +156,9 @@ public final class PermissionsTest {
     String page = body(permsSrc, "  static void notificationSettings(");
     check(page.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS") && page.contains("Settings.EXTRA_APP_PACKAGE, a.getPackageName()"),
         "the notification settings page is Driveway's own");
+    int missing = page.indexOf("catch (android.content.ActivityNotFoundException e)");
+    check(missing > page.indexOf("startActivity(") && page.indexOf("appInfo(a);") > missing,
+        "a device without the notification settings page gets App info");
     String settingsSrc = Files.readString(Path.of("src/com/merrimentlabs/driveway/SettingsActivity.java"));
     check(body(settingsSrc, "  private View permissionRow(").contains("Permissions.allow(this, ASK_NOTIFY, Manifest.permission.POST_NOTIFICATIONS)")
         && body(settingsSrc, "  private View notificationsOffNote()").contains("Permissions.notificationSettings(this)")

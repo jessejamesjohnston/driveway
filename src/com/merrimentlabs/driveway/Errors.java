@@ -230,6 +230,12 @@ final class Errors {
         // typed or reached) or Android refused the connection itself. A name
         // that doesn't exist is that, whatever the permission.
         if (!localNetwork.getAsBoolean() && localTarget(s, detail(e))) return new Message(R.string.err_local_network, name);
+        // A hosted service told by the name of the person's site there: that
+        // name can be wrong, but there is no address or port to check.
+        if (s != null && Kinds.hostedSite(Kinds.of(s.backend))) {
+          if (!detail(e).contains("no such host")) return new Message(R.string.err_network_service, name);
+          return new Message(onForm ? R.string.err_no_site_form : R.string.err_no_site, name);
+        }
         // A name that doesn't look up: misspelled, or a name that only works
         // on another network. Anything else may also be the wrong port (a
         // server that is on, answering on another).
@@ -310,6 +316,17 @@ final class Errors {
         return new Message(R.string.err_no_size);
       case "changed":
         return new Message(R.string.err_changed);
+      // Services where two files can share a name (engine/samename.go).
+      case "samename":
+        return new Message(R.string.err_same_name);
+      case "samefolder":
+        return new Message(R.string.err_same_folder);
+      case "nosave":
+        return new Message(R.string.err_no_save);
+      case "shortcut":
+        return new Message(R.string.err_shortcut);
+      case "changedthere":
+        return new Message(R.string.err_changed_there, name);
       case "norename":
         return new Message(R.string.err_no_rename, name);
       case "bothnames":

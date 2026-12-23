@@ -251,7 +251,7 @@ public final class ErrorsTest {
     servers.put("none", null);
     List<String> kinds = List.of("network", "auth", "declined", "expired", "background", "nobrowser", "port", "signin",
         "signinfailed", "setup", "setupended", "badsettings", "notfound", "exists", "notempty", "bucketname", "denied", "full", "retry", "nosize",
-        "changed", "norename", "bothnames", "partway", "keptold", "short", "other", "unsupported", "credential",
+        "changed", "norename", "bothnames", "partway", "keptold", "short", "samename", "samefolder", "nosave", "shortcut", "changedthere", "other", "unsupported", "credential",
         "a-kind-from-later");
     List<Throwable> errors = new java.util.ArrayList<>();
     for (String k : kinds) errors.add(err("[" + k + "] " + RAW));
@@ -344,7 +344,12 @@ public final class ErrorsTest {
       check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "S3 at a typed endpoint" + where + ": its address and port");
       m = Errors.message(server("filescom", "{\"site\":\"nosuchsite\"}"), err("[network] dial tcp: lookup nosuchsite.files.com: no such host"),
           onForm, () -> true, "The server");
-      check(m.res == (onForm ? R.string.err_no_host_form : R.string.err_no_host), "a site name that doesn't look up" + where + ": its spelling");
+      check(m.res == (onForm ? R.string.err_no_site_form : R.string.err_no_site) && text.get(m.res).contains("internet")
+          && text.get(m.res).contains("spelling") && !text.get(m.res).contains("address"),
+          "a site name that doesn't look up" + where + ": the internet connection, then its spelling, and no address");
+      m = Errors.message(server("filescom", "{\"site\":\"mysite\"}"), err("[network] dial tcp 203.0.113.9:443: i/o timeout"),
+          onForm, () -> true, "The server");
+      check(m.res == R.string.err_network_service, "Files.com out of reach" + where + ": the internet connection, not an address and port");
       m = Errors.message(server("webdav", "{\"url\":\"https://dav.example.com\"}"), err("[network] dial tcp: i/o timeout"), onForm, () -> true, "The server");
       check(m.res == (onForm ? R.string.err_network_form : R.string.err_network), "WebDAV" + where + ": its address and port");
       // The two setup failures that used to say only "couldn't finish connecting":

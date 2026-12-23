@@ -1,10 +1,12 @@
 # Third-party notices
 
-Driveway 0.3.3 is under the Apache License 2.0 (LICENSE, with its NOTICE). Its file engine
-is built from the Go modules below, compiled into the app unmodified, except
-`github.com/cloudsoda/sddl` (LGPL-3.0), which is replaced by Driveway's own Apache-2.0 code in
-`engine/third_party/sddl`. The app shows every
-license text in full under **Settings, Open-source licenses**. The app also bundles the Figtree
+Driveway 0.4.0 is under the Apache License 2.0 (LICENSE, with its NOTICE). Its file engine
+is built from the Go modules below, compiled into the app unmodified, except two:
+`github.com/cloudsoda/sddl` (LGPL-3.0) is replaced by Driveway's own Apache-2.0 code in
+`engine/third_party/sddl`, and none of it is in the app. `github.com/t3rm1n4l/go-mega` (MIT) is a
+modified copy, in `engine/third_party/go-mega`: one function, `api_request` in `mega.go`, is
+changed, so that a request that failed is reported as failed. The app shows every license text in
+full under **Settings, About, Open-source notices**. The app also bundles the Figtree
 typeface (SIL Open Font License 1.1) and Material Symbols icons (Apache-2.0); their notices are in
 `tools/notices`.
 
@@ -88,7 +90,7 @@ MPL-2.0 components are used unmodified; their source is at the links below.
 | [github.com/cloudflare/circl](https://pkg.go.dev/github.com/cloudflare/circl@v1.6.4) | v1.6.4 | BSD-3-Clause |
 | [github.com/cloudinary/cloudinary-go/v2](https://pkg.go.dev/github.com/cloudinary/cloudinary-go/v2@v2.16.0) | v2.16.0 | MIT |
 | [github.com/cloudsoda/go-smb2](https://pkg.go.dev/github.com/cloudsoda/go-smb2@v0.0.0-20260701064823-d8c5600d73b8) | v0.0.0-20260701064823-d8c5600d73b8 | BSD-2-Clause |
-| [github.com/cloudsoda/sddl](https://pkg.go.dev/github.com/cloudsoda/sddl@Unknown) | Unknown | Apache-2.0 |
+| [github.com/cloudsoda/sddl](engine/third_party/sddl) | Driveway's own code in its place | Apache-2.0 |
 | [github.com/colinmarc/hdfs/v2](https://pkg.go.dev/github.com/colinmarc/hdfs/v2@v2.4.0) | v2.4.0 | MIT |
 | [github.com/coreos/go-semver/semver](https://pkg.go.dev/github.com/coreos/go-semver/semver@v0.3.1) | v0.3.1 | Apache-2.0 |
 | [github.com/coreos/go-systemd/v22](https://pkg.go.dev/github.com/coreos/go-systemd/v22@v22.6.0) | v22.6.0 | Apache-2.0 |
@@ -192,7 +194,7 @@ MPL-2.0 components are used unmodified; their source is at the links below.
 | [github.com/spacemonkeygo/monkit/v3](https://pkg.go.dev/github.com/spacemonkeygo/monkit/v3@v3.0.25-0.20251022131615-eb24eb109368) | v3.0.25-0.20251022131615-eb24eb109368 | Apache-2.0 |
 | [github.com/spf13/pflag](https://pkg.go.dev/github.com/spf13/pflag@v1.0.10) | v1.0.10 | BSD-3-Clause |
 | [github.com/stretchr/testify](https://pkg.go.dev/github.com/stretchr/testify@v1.11.1) | v1.11.1 | MIT |
-| [github.com/t3rm1n4l/go-mega](https://pkg.go.dev/github.com/t3rm1n4l/go-mega@v0.0.0-20260717075258-c6acd6a5bd04) | v0.0.0-20260717075258-c6acd6a5bd04 | MIT |
+| [github.com/t3rm1n4l/go-mega](https://pkg.go.dev/github.com/t3rm1n4l/go-mega@v0.0.0-20260717075258-c6acd6a5bd04) | v0.0.0-20260717075258-c6acd6a5bd04, modified | MIT |
 | [github.com/tyler-smith/go-bip39](https://pkg.go.dev/github.com/tyler-smith/go-bip39@v1.1.0) | v1.1.0 | MIT |
 | [github.com/willscott/go-nfs-client/nfs](https://pkg.go.dev/github.com/willscott/go-nfs-client/nfs@v0.0.0-20251022144359-801f10d98886) | v0.0.0-20251022144359-801f10d98886 | BSD-2-Clause |
 | [github.com/wk8/go-ordered-map/v2](https://pkg.go.dev/github.com/wk8/go-ordered-map/v2@v2.1.8) | v2.1.8 | Apache-2.0 |

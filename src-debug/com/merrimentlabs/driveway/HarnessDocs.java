@@ -171,6 +171,96 @@ final class HarnessDocs {
     Log.i(TAG, Logs.clean((error == null ? "HARNESS PASS " : "HARNESS FAIL ") + id + (error == null ? "" : ": the listing has an error")));
   }
 
+  /**
+   * Asks for the thumbnail of every file in PATH that offers one, THREADS at
+   * a time, and logs how many came, the time, the bytes received and the most
+   * memory used. EXPECT, if given, is how many should come.
+   */
+  static void thumbs(Context context, String id, Intent intent) throws Exception {
+    String path = intent.getStringExtra("path");
+    String threads = intent.getStringExtra("threads");
+    ContentResolver cr = context.getContentResolver();
+    Uri uri = DocumentsContract.buildChildDocumentsUri(Servers.AUTHORITY, DrivewayProvider.docId(id, path == null ? "" : path));
+    java.util.List<Uri> docs = new java.util.ArrayList<>();
+    try (Cursor c = children(cr, uri)) {
+      int flags = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_FLAGS);
+      int doc = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+      while (c.moveToNext()) {
+        if ((c.getInt(flags) & DocumentsContract.Document.FLAG_SUPPORTS_THUMBNAIL) != 0) {
+          docs.add(DocumentsContract.buildDocumentUri(Servers.AUTHORITY, c.getString(doc)));
+        }
+      }
+    }
+    System.gc();
+    long before = memory();
+    long most = before;
+    long bytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid());
+    long t0 = System.currentTimeMillis();
+    java.util.concurrent.atomic.AtomicInteger came = new java.util.concurrent.atomic.AtomicInteger();
+    java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads == null ? 4 : Integer.parseInt(threads));
+    for (Uri d : docs) {
+      pool.execute(() -> {
+        try {
+          android.graphics.Bitmap b = DocumentsContract.getDocumentThumbnail(cr, d, new android.graphics.Point(400, 400), null);
+          if (b != null) {
+            came.incrementAndGet();
+            if (docs.size() < 20) {
+              Log.i(TAG, Logs.clean("HARNESS THUMB " + id + " " + d.getLastPathSegment() + " " + b.getWidth() + "x" + b.getHeight()));
+            }
+          }
+        } catch (Exception ignored) {
+          // counted by its absence
+        }
+      });
+    }
+    pool.shutdown();
+    boolean ended = false;
+    while (!ended && System.currentTimeMillis() - t0 < 20 * 60_000) {
+      ended = pool.awaitTermination(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+      most = Math.max(most, memory());
+    }
+    long rx = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid()) - bytes;
+    Log.i(TAG, Logs.clean("HARNESS THUMBS " + id + " " + came.get() + " of " + docs.size() + " in " + (System.currentTimeMillis() - t0) + " ms, "
+        + rx / 1024 + " KB received, memory " + before / 1024 + " MB before, " + most / 1024 + " MB at most"));
+    String expect = intent.getStringExtra("expect");
+    boolean ok = ended && (expect == null || came.get() == Integer.parseInt(expect));
+    Log.i(TAG, Logs.clean((ok ? "HARNESS PASS " : "HARNESS FAIL ") + id + (ok ? "" : ": expected " + expect)));
+  }
+
+  /** The memory this process holds now, in KB. */
+  private static long memory() throws Exception {
+    for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("/proc/self/status"))) {
+      if (line.startsWith("VmRSS:")) return Long.parseLong(line.replaceAll("[^0-9]", ""));
+    }
+    return 0;
+  }
+
+  /** Searches the server for QUERY as Files does, until it is over; EXPECT is how many matches there should be. */
+  static void search(Context context, String id, Intent intent) throws Exception {
+    Uri uri = DocumentsContract.buildSearchDocumentsUri(Servers.AUTHORITY, id, intent.getStringExtra("query"));
+    Bundle args = new Bundle();
+    args.putString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, intent.getStringExtra("query"));
+    long t0 = System.currentTimeMillis();
+    long first = -1;
+    int n = 0;
+    String said = "";
+    for (boolean loading = true; loading; ) {
+      try (Cursor c = context.getContentResolver().query(uri, null, args, null)) {
+        n = c.getCount();
+        if (n > 0 && first < 0) first = System.currentTimeMillis() - t0;
+        Bundle x = c.getExtras();
+        loading = x.getBoolean(DocumentsContract.EXTRA_LOADING);
+        said = String.valueOf(x.getString(DocumentsContract.EXTRA_INFO, x.getString(DocumentsContract.EXTRA_ERROR)));
+      }
+      if (loading) Thread.sleep(200);
+    }
+    Log.i(TAG, Logs.clean("HARNESS SEARCH " + id + " " + n + " matches in " + (System.currentTimeMillis() - t0) + " ms, the first after " + first
+        + " ms, said: " + said));
+    String expect = intent.getStringExtra("expect");
+    boolean ok = expect == null || n == Integer.parseInt(expect);
+    Log.i(TAG, Logs.clean((ok ? "HARNESS PASS " : "HARNESS FAIL ") + id + (ok ? "" : ": expected " + expect)));
+  }
+
   /** Copies NAME to "NAME copy" in the same folder through copyDocument, timing it. */
   static void copyAction(Context context, String id, Intent intent) throws Exception {
     String name = intent.getStringExtra("name");

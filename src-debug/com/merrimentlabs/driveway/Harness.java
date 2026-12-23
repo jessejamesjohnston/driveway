@@ -63,6 +63,8 @@ public final class Harness extends BroadcastReceiver {
     ACTIONS.put("check", HarnessDocs::checkAction);
     ACTIONS.put("bigio", HarnessDocs::bigio);
     ACTIONS.put("list", HarnessDocs::listAction);
+    ACTIONS.put("thumbs", HarnessDocs::thumbs);
+    ACTIONS.put("search", HarnessDocs::search);
     ACTIONS.put("copy", HarnessDocs::copyAction);
     ACTIONS.put("signin", HarnessSignIn::signin);
     ACTIONS.put("cancelsignin", HarnessSignIn::cancelSignIn);

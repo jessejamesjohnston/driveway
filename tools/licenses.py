@@ -14,6 +14,9 @@ are not Go modules: they are listed in tools/notices/notices.json (each with
 its license text beside it) and added after the gate, which they don't pass
 through (OFL-1.1 is a font license, allowed for the bundled typeface only).
 
+A module go.mod replaces with a folder of ours must be in REPLACED, which says
+what that folder is, so the notices never call changed code unmodified.
+
   licenses.py REPORT.tsv GO_MOD --json OUT.json --md OUT.md --version V
 """
 import argparse
@@ -26,7 +29,12 @@ PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1
               "UPL-1.0", "Unlicense", "BSD-2-Clause-FreeBSD", "BSL-1.0"}
 WEAK = {"MPL-2.0"}  # file-level copyleft: fine unmodified
 
-# What each module is for, so the list reads as more than names.
+# The modules go.mod replaces with a copy in engine/third_party: "changed" is
+# the module itself with a fix, under its own license; "own" is Driveway's code
+# in its place, under Driveway's.
+REPLACED = {"github.com/cloudsoda/sddl": "own", "github.com/t3rm1n4l/go-mega": "changed"}
+SOURCE = "https://github.com/jessejamesjohnston/driveway/tree/main/engine/"
+
 # Driveway's own module. (The replaced github.com/cloudsoda/sddl is NOT
 # skipped: it is reported under its replacement's Apache-2.0 license, so if the
 # replace in go.mod ever goes, its LGPL fails the gate.)
@@ -42,10 +50,12 @@ def main():
     ap.add_argument("--version", required=True)
     a = ap.parse_args()
 
-    replaced = set(re.findall(r"^replace\s+(\S+)", open(a.gomod).read(), re.M))
-    replaced |= set(re.findall(r"^\s+(\S+)\s+(?:v\S+\s+)?=>", open(a.gomod).read(), re.M))
+    gomod = open(a.gomod).read()
+    replaced = dict(re.findall(r"^(?:replace)?\s+(\S+)\s+(?:v\S+\s+)?=>\s+(\S+)", gomod, re.M))
 
     rows, bad = [], []
+    if set(replaced) != set(REPLACED):
+        bad.append(f"go.mod replaces {sorted(replaced)}, and REPLACED describes {sorted(REPLACED)}")
     for line in open(a.report):
         line = line.rstrip("\n")
         if not line:
@@ -76,6 +86,12 @@ def main():
         if lic in WEAK:
             # MPL-2.0 section 3.2: say where the source of what we ship is.
             comp["source"] = source_link(name, version)
+        if name in REPLACED:
+            comp["use"] = REPLACED[name]
+            comp["source"] = SOURCE + os.path.normpath(replaced[name])
+            # (go-licenses knows no version for a folder.) A changed copy's is the one it was copied from.
+            need = re.search(rf"^\s*(?:require\s+)?{re.escape(name)}\s+(v\S+)", gomod, re.M)
+            comp["version"] = need.group(1) if comp["use"] == "changed" else ""
         comps.append(comp)
 
     # The typeface and the icons, listed first.
@@ -105,10 +121,12 @@ def main():
     with open(a.md, "w") as f:
         f.write("# Third-party notices\n\n")
         f.write(f"Driveway {a.version} is under the Apache License 2.0 (LICENSE, with its NOTICE). Its file engine\n"
-                f"is built from the Go modules below, compiled into the app unmodified, except\n"
-                f"`github.com/cloudsoda/sddl` (LGPL-3.0), which is replaced by Driveway's own Apache-2.0 code in\n"
-                f"`engine/third_party/sddl`. The app shows every\n"
-                f"license text in full under **Settings, Open-source licenses**. The app also bundles the Figtree\n"
+                f"is built from the Go modules below, compiled into the app unmodified, except two:\n"
+                f"`github.com/cloudsoda/sddl` (LGPL-3.0) is replaced by Driveway's own Apache-2.0 code in\n"
+                f"`engine/third_party/sddl`, and none of it is in the app. `github.com/t3rm1n4l/go-mega` (MIT) is a\n"
+                f"modified copy, in `engine/third_party/go-mega`: one function, `api_request` in `mega.go`, is\n"
+                f"changed, so that a request that failed is reported as failed. The app shows every license text in\n"
+                f"full under **Settings, About, Open-source notices**. The app also bundles the Figtree\n"
                 f"typeface (SIL Open Font License 1.1) and Material Symbols icons (Apache-2.0); their notices are in\n"
                 f"`tools/notices`.\n\n")
         f.write("Trademarks: Box is a trademark of Box, Inc., Dropbox of Dropbox, Inc. and OneDrive of Microsoft\n"
@@ -123,8 +141,13 @@ def main():
         for c in comps:
             if c in assets:
                 continue
-            link = source_link(c["name"], c["version"])
-            f.write(f"| [{c['name']}]({link}) | {c['version']} | {c['license']} |\n")
+            if c.get("use") == "own":
+                link, version = c["source"].removeprefix(SOURCE.removesuffix("engine/")), "Driveway's own code in its place"
+            else:
+                link, version = source_link(c["name"], c["version"]), c["version"]
+            if c.get("use") == "changed":
+                version += ", modified"
+            f.write(f"| [{c['name']}]({link}) | {version} | {c['license']} |\n")
     print(f"license gate: {len(comps) - len(assets)} components, {len(texts)} distinct license texts, all allowed")
 
 

@@ -280,8 +280,24 @@ final class Uploads {
     // Older saves of the same file that failed too go with it: otherwise the
     // next start would send the newest of them over the server's version.
     // (Older first, this one last, as after an upload.)
+    try {
+      // Before the copy goes: a newer save must not finish this one.
+      Engine.markDiscarded(serverId, path, local.getPath());
+    } catch (Exception e) {
+      Logs.w("couldn't note the discarded save of " + path + ": " + e.getMessage());
+    }
     retireOlder(ctx, serverId, path, genOf(local));
     forget(local);
+    // Cut off halfway, it can be on the server beside the old file, where two files can share a
+    // name (engine/samename.go). If the server can't be reached now, the file's next save tidies up.
+    pool.execute(() -> {
+      try {
+        Servers.get(ctx); // the engine knows no server until this has run
+        Engine.discardSave(serverId, path, local.getPath());
+      } catch (Exception e) {
+        Logs.w("couldn't take the discarded save of " + path + " back: " + e.getMessage());
+      }
+    });
     sweepMoves(ctx);
     ctx.getSystemService(NotificationManager.class).cancel(key.hashCode());
     changed();
@@ -488,6 +504,17 @@ final class Uploads {
         // first, and an activity may never start.
         restoreMove(f);
         continue;
+      }
+      if (name.startsWith("swap-") && name.endsWith(".json")) {
+        // The engine's note on a save cut off with two files at its name.
+        pool.execute(() -> {
+          try {
+            Servers.get(ctx);
+            Engine.settleDiscarded(f.getPath());
+          } catch (Exception e) {
+            Logs.w("couldn't take a discarded save back yet: " + e.getMessage());
+          }
+        });
       }
       if (name.endsWith(".json") || name.endsWith(".tmp")) continue;
       JSONObject n = note(f);

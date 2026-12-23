@@ -220,4 +220,7 @@ require (
 
 replace github.com/cloudsoda/sddl => ./third_party/sddl
 
+// A copy with one fix: requests that failed were reported as done (api_request).
+replace github.com/t3rm1n4l/go-mega => ./third_party/go-mega
+
 tool golang.org/x/mobile/cmd/gobind
